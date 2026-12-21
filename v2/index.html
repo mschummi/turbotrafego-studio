@@ -255,8 +255,10 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
         <div><label>Estilo</label><select id="cr-estilo" onchange="renderTodosSlides()"><option value="marca">Estilo do feed deste perfil</option><option value="claro">Claro (fundo cinza claro)</option></select></div>
       </div>
       <details style="margin-top:12px"><summary>As minhas fotos <span class="muted small" id="cr-fotos-n"></span></summary>
-        <div class="row" style="margin-top:8px"><label class="btn2" style="cursor:pointer">Adicionar várias fotos<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(this)"></label></div>
-        <div class="fotos-grid row" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div></details>
+        <div class="row" style="margin-top:8px"><label class="btn2" style="cursor:pointer">Escolher várias fotos<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(this)"></label></div>
+        <div class="muted small" style="margin-top:6px">Para escolher várias de uma vez, segura Ctrl (Mac: Cmd) ou Shift no seletor, ou arrasta as fotos para a caixa abaixo.</div>
+        <div class="fotos-grid row" ondragover="event.preventDefault()" ondrop="largarFotos(event)" style="flex-wrap:wrap;gap:10px;margin-top:8px;min-height:60px;padding:8px;border:1px dashed var(--line,#444);border-radius:10px"></div>
+        <div class="row fotos-acoes" style="margin-top:6px"><button class="btn3 danger" onclick="removerTodasFotos()">Eliminar todas as fotos</button></div></details>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="btn-cr" onclick="gerarCarrossel()">Criar</button>
         <button class="btn2" onclick="novoCarrosselVazio()">Começar vazio</button>
@@ -383,9 +385,11 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
         <p class="muted small">Antes de criar, o Studio volta a ler o feed da página escolhida se a última análise tiver mais de 7 dias, e segue o que ler.</p>
         <label>As minhas fotos (para os fundos dos criativos)</label>
         <p class="muted small">Sobe fotos tuas, de eventos, treino ou retratos. Podes carregar várias de uma vez e eliminar cada uma no x. Em Criar, escolhes se os fundos são só fotos tuas, só imagens geradas ou uma mistura dos dois no mesmo carrossel. O gerador não desenha a tua cara.</p>
-        <div class="row"><label class="btn2" style="cursor:pointer">Adicionar fotos<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(this)"></label>
+        <div class="row"><label class="btn2" style="cursor:pointer">Escolher várias fotos<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(this)"></label>
           </div>
-        <div class="fotos-grid row" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+        <div class="muted small" style="margin-top:6px">Para escolher várias de uma vez, segura Ctrl (Mac: Cmd) ou Shift no seletor, ou arrasta as fotos para a caixa abaixo.</div>
+        <div class="fotos-grid row" ondragover="event.preventDefault()" ondrop="largarFotos(event)" style="flex-wrap:wrap;gap:10px;margin-top:8px;min-height:60px;padding:8px;border:1px dashed var(--line,#444);border-radius:10px"></div>
+        <div class="row fotos-acoes" style="margin-top:6px"><button class="btn3 danger" onclick="removerTodasFotos()">Eliminar todas as fotos</button></div>
         <label>CTA padrão</label><input id="set-cta" onchange="guardarVisual()">
         <label>Logótipo (PNG ou JPG)</label>
         <div class="row"><input type="file" accept="image/*" onchange="carregarLogo(this)" style="flex:1"><button class="btn3 danger" onclick="removerLogo()">Remover</button></div>
@@ -956,14 +960,18 @@ function fotosPerfil(){ const p=P(); p.fotos=p.fotos||[]; return p.fotos; }
 function usarFotos(i){ if(!fotosPerfil().length) return false; const m=modoFundos(); if(m==='ia') return false; if(m==='fotos') return true; return (i||0)%2===0; }
 function reduzirFoto(file){ return new Promise((ok,ko)=>{ const u=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ const m=1600, k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u);
   const t=document.createElement('canvas'); const kt=200/Math.max(c.width,c.height); t.width=Math.round(c.width*kt); t.height=Math.round(c.height*kt); t.getContext('2d').drawImage(c,0,0,t.width,t.height); ok({full:c.toDataURL('image/jpeg',0.88),thumb:t.toDataURL('image/jpeg',0.6)}); }; im.onerror=()=>ko(new Error('Imagem inválida')); im.src=u; }); }
-async function adicionarFotos(inp){
-  const fs=[...inp.files]; if(!fs.length) return; let n=0;
+async function adicionarFotos(inp){ const fs=[...inp.files]; await adicionarFicheiros(fs); inp.value=''; }
+async function adicionarFicheiros(fs){
+  fs=fs.filter(f=>/^image\//.test(f.type)); if(!fs.length) return; let n=0;
   for(const f of fs){ try{ const r=await reduzirFoto(f); const id=uid(); await idbSet('foto:'+DB.ativo+':'+id,r.full); fotosPerfil().push({id,thumb:r.thumb}); n++; }catch(e){} }
-  inp.value=''; guardarDB(); renderFotos(); toast(n+' foto(s) adicionada(s)');
+  guardarDB(); renderFotos(); toast(n+' foto(s) adicionada(s)');
 }
+function largarFotos(e){ e.preventDefault(); adicionarFicheiros([...(e.dataTransfer&&e.dataTransfer.files||[])]); }
+async function removerTodasFotos(){ const a=fotosPerfil(); if(!a.length) return; if(!confirm('Eliminar as '+a.length+' fotos deste perfil?')) return; for(const f of a.slice()) await idbDel('foto:'+DB.ativo+':'+f.id); a.length=0; guardarDB(); renderFotos(); toast('Fotos eliminadas'); }
 async function removerFoto(id){ await idbDel('foto:'+DB.ativo+':'+id); const a=fotosPerfil(); const i=a.findIndex(x=>x.id===id); if(i>=0) a.splice(i,1); guardarDB(); renderFotos(); }
-function renderFotos(){ const html=fotosPerfil().map(f=>`<div style="position:relative"><img src="${f.thumb}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;display:block"><button class="btn3 danger" title="Eliminar foto" style="position:absolute;top:2px;right:2px;padding:0 6px" onclick="removerFoto('${f.id}')">x</button></div>`).join('')||'<span class="muted small">Ainda sem fotos.</span>';
+function renderFotos(){ const html=fotosPerfil().map(f=>`<div style="width:96px"><img src="${f.thumb}" style="width:96px;height:96px;object-fit:cover;border-radius:8px;display:block"><button style="width:100%;margin-top:4px;padding:6px 0;background:#3a1717;color:#ff8d8d;border:1px solid #7a2e2e;border-radius:6px;font-size:12px;cursor:pointer" onclick="removerFoto('${f.id}')">Eliminar</button></div>`).join('')||'<span class="muted small">Ainda sem fotos. Arrasta ficheiros para aqui ou usa o botão.</span>';
   document.querySelectorAll('.fotos-grid').forEach(g=>g.innerHTML=html);
+  document.querySelectorAll('.fotos-acoes').forEach(x=>x.style.display=fotosPerfil().length?'':'none');
   const n=$('cr-fotos-n'); if(n) n.textContent='('+fotosPerfil().length+')'; const f=$('cr-fundos'); if(f) f.value=modoFundos(); }
 function modoFundos(){ return P().visual.fundos||'mistura'; }
 function setFundos(v){ P().visual.fundos=v; guardarDB(); toast('Fundos: '+({mistura:'mistura de fotos e geradas',fotos:'só as minhas fotos',ia:'só geradas'}[v])); }

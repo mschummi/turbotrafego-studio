@@ -961,8 +961,10 @@ function usarFotos(i){ if(!fotosPerfil().length) return false; const m=modoFundo
 async function paraBitmap(file){
   let blob=file; const nome=(file.name||'').toLowerCase();
   if(/image\/hei[cf]/.test(file.type)||/\.hei[cf]$/.test(nome)){
-    if(!window.heic2any){ await new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'; sc.onload=ok; sc.onerror=()=>ko(new Error('Não consegui carregar o conversor de fotos HEIC')); document.head.appendChild(sc); }); }
-    const r=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.9}); blob=Array.isArray(r)?r[0]:r;
+    const carregar=(url)=>new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src=url; sc.onload=ok; sc.onerror=()=>ko(new Error('Não consegui carregar o conversor HEIC (sem ligação?)')); document.head.appendChild(sc); });
+    let erro1=null; blob=null;
+    try{ if(!window.HeicTo) await carregar('https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js'); blob=await window.HeicTo({blob:file,type:'image/jpeg',quality:0.9}); }catch(e){ erro1=e; }
+    if(!blob){ try{ if(!window.heic2any) await carregar('https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'); const r=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.9}); blob=Array.isArray(r)?r[0]:r; }catch(e2){ throw new Error('HEIC não convertido ('+((erro1&&erro1.message)||e2.message)+'). Exporta a foto como JPEG e tenta de novo'); } }
   }
   if(window.createImageBitmap){ try{ return await createImageBitmap(blob,{imageOrientation:'from-image'}); }catch(e){} }
   return await new Promise((ok,ko)=>{ const u=URL.createObjectURL(blob), im=new Image(); im.onload=()=>{ URL.revokeObjectURL(u); ok(im); }; im.onerror=()=>ko(new Error('formato não suportado pelo browser')); im.src=u; });

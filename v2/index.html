@@ -916,7 +916,7 @@ async function criarNoCanva(){
   try{
     CR.legenda=$('cr-legenda').value;
     const blob=await construirPPTX();
-    const r=await fetch(`${canvaURL()}/canva/import`,{method:'POST',headers:{'X-Sid':canvaSid(),'X-Title':String(CR.titulo).slice(0,50),'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:blob});
+    const r=await fetch(`${canvaURL()}/canva/import`,{method:'POST',headers:{'X-Sid':canvaSid(),'X-Title':String(CR.titulo).replace(/\*/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'').slice(0,50),'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:blob});
     const d=await r.json().catch(()=>({}));
     if(r.status===401){ msg.innerHTML='O Studio ainda não está ligado à tua conta Canva. <a href="#" onclick="ligarCanva();return false">Ligar agora</a>.'; }
     else if(d.edit_url){ CR.canva=d.edit_url; msg.innerHTML=`Design criado no teu Canva. <a href="${esc(d.edit_url)}" target="_blank" rel="noopener">Abrir para editar</a>.`; window.open(d.edit_url,'_blank'); }

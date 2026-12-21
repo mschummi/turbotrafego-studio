@@ -160,6 +160,7 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
   <button class="nav-b" data-v="ideias" onclick="go('ideias')">Ideias</button>
   <button class="nav-b" data-v="calendario" onclick="go('calendario')">Calendário</button>
   <button class="nav-b" data-v="posts" onclick="go('posts')">Os meus posts</button>
+  <button class="nav-b" data-v="auto" onclick="go('auto')">Automático diário</button>
   <button class="nav-b" data-v="criativos" onclick="go('criativos')">Criativos feitos</button>
   <button class="nav-b" data-v="publicacoes" onclick="go('publicacoes')">Publicações agendadas</button>
   <div class="nav-h">Conta</div>
@@ -333,6 +334,11 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
     <div id="pub-list"></div>
   </section>
 
+  <section class="view" id="v-auto">
+    <div class="vh"><div><h2>Automático <em>diário</em></h2><p>O Worker pesquisa os temas virais à hora que definires, mesmo com o Studio fechado. Tu escolhes os temas e o tipo de conteúdo, o Studio cria e agenda na conta escolhida.</p></div></div>
+    <div id="auto-body"><p class="muted">A carregar...</p></div>
+  </section>
+
   <section class="view" id="v-criativos">
     <div class="vh"><div><h2>Criativos <em>feitos</em></h2><p>Tudo o que criaste neste perfil, com as imagens. Descarrega e sobe à mão na plataforma quando quiseres.</p></div></div>
     <div id="crt-list"></div>
@@ -457,8 +463,8 @@ function perfilBase(tipo){
   };
   return {
     nome:'Miguel Conceição', handle:'@miguelconceicaobjj',
-    visual:{layout:'pessoal',bg:'#141414',ac:'#D4A017',hl:'#5B6CFF',cap:'#7B2FF7',light:'#F5F5F5',band:'#1E2024',font:'Barlow Condensed',fontW:'700',header:'MIGUEL CONCEIÇÃO',cta:'Envia-me mensagem e falamos',logo:''},
-    cerebro:{quem_sou:'Miguel Conceição, empreendedor e empresário, CEO da TurboTráfego, criador de sistemas de aquisição de clientes. Orador e analista na equipa do Luciano Larrossa. Pratica jiu-jitsu.',com_quem_falo:'',objetivo:'',o_que_vendo:'Curso "Dono com IA", 8 semanas para pôr a IA a trabalhar no teu negócio.',o_que_partilho:'',voz:'',nunca_faco:'',ritmo:'',visual:'Fotografia escura e realista em cima, faixa escura em baixo com o título. Título em maiúsculas, condensado e bold, branco, centrado, com uma palavra-chave a azul violeta. Traço curto âmbar por cima do título. Legendas dos Reels em caixas roxas.'},
+    visual:{layout:'pessoal',bg:'#141414',ac:'#5B6CFF',hl:'#5B6CFF',cap:'#7B2FF7',light:'#F5F5F5',band:'#1E2024',font:'Barlow Condensed',fontW:'700',header:'MIGUEL CONCEIÇÃO',cta:'Envia-me mensagem e falamos',logo:''},
+    cerebro:{quem_sou:'Miguel Conceição, empreendedor e empresário, CEO da TurboTráfego, criador de sistemas de aquisição de clientes. Orador e analista na equipa do Luciano Larrossa. Pratica jiu-jitsu.',com_quem_falo:'',objetivo:'',o_que_vendo:'Curso "Dono com IA", 8 semanas para pôr a IA a trabalhar no teu negócio.',o_que_partilho:'',voz:'',nunca_faco:'',ritmo:'',visual:'Fotografia escura e realista em cima, faixa escura em baixo com o título. Título em maiúsculas, condensado e bold, branco, centrado, com uma palavra-chave a azul violeta. Traço curto azul violeta por cima do título. Sem dourado. Legendas dos Reels em caixas roxas.'},
     posts:[], temas:['Claude e IA no dia a dia de um dono de negócio','Criar conteúdo com IA','Ferramentas de IA para pequenos negócios'],
     radar:[], radarData:'', ideias:[], agenda:[]
   };
@@ -473,6 +479,8 @@ function carregarDB(){
   }
   DB.cfg = Object.assign({model:'claude-sonnet-4-6',proxy:'https://turbotrafego-proxy.souwer2007.workers.dev/',canva:''}, DB.cfg||{});
   if(!DB.cfg.canva) DB.cfg.canva='https://turbotrafego-canva.souwer2007.workers.dev';
+  (function(){ const v=DB.perfis.pessoal&&DB.perfis.pessoal.visual; if(!v) return; const dour=h=>{ const m=/^#?([0-9a-f]{6})$/i.exec(h||''); if(!m) return false; const n=parseInt(m[1],16), r=(n>>16)/255, g=((n>>8)&255)/255, b=(n&255)/255, mx=Math.max(r,g,b), mn=Math.min(r,g,b); if(mx-mn<0.2) return false; let hh; if(mx===r) hh=((g-b)/(mx-mn)+6)%6; else if(mx===g) hh=(b-r)/(mx-mn)+2; else hh=(r-g)/(mx-mn)+4; hh*=60; return hh>=25&&hh<=55; };
+    if(dour(v.ac)||dour(v.hl)||dour(v.bg)||/clínica|dourad/i.test((DB.perfis.pessoal.cerebro||{}).visual||'')){ const b=perfilBase('pessoal'); Object.assign(v,{bg:b.visual.bg,ac:b.visual.ac,hl:b.visual.hl,cap:b.visual.cap,band:b.visual.band,font:b.visual.font,fontW:b.visual.fontW,layoutNota:'',analisadoEm:0,analisadoDe:''}); DB.perfis.pessoal.cerebro=DB.perfis.pessoal.cerebro||{}; DB.perfis.pessoal.cerebro.visual=b.cerebro.visual; if(DB.cfg.mapa&&DB.cfg.mapa.pessoal&&DB.cfg.mapa.pessoal===DB.cfg.mapa.turbo) DB.cfg.mapa.pessoal=''; guardarDB(); } })();
   ['turbo','pessoal'].forEach(k=>{ const b=perfilBase(k).visual; DB.perfis[k].visual=Object.assign({},b,DB.perfis[k].visual); ['layout','hl','band','font','fontW'].forEach(f=>{ if(!DB.perfis[k].visual[f]) DB.perfis[k].visual[f]=b[f]; }); }); if(DB.perfis.turbo.visual.font==='Montserrat'){ DB.perfis.turbo.visual.font='Chau Philomene One'; DB.perfis.turbo.visual.fontW='400'; }
 }
 function guardarDB(){
@@ -554,7 +562,7 @@ function go(v){
   VIEW=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   document.querySelectorAll('.nav-b[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:()=>{renderDef();renderMeta();},publicacoes:renderPublicacoes,criativos:renderCriativos};
+  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:()=>{renderDef();renderMeta();},publicacoes:renderPublicacoes,criativos:renderCriativos,auto:renderAuto};
   if(r[v]) r[v]();
   window.scrollTo(0,0);
   if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
@@ -1119,7 +1127,7 @@ async function construirPPTX(){
   return await pptx.write({outputType:'blob'});
 }
 async function baixarPPTX(){ try{ const b=await construirPPTX(); baixar(`${slug(CR.titulo)}.pptx`,b); toast('PPTX pronto. Importa-o no Canva.'); }catch(e){ toast(e.message); } }
-async function criarNoCanva(){
+async function criarNoCanva(silencioso){
   const btn=$('btn-canva'); const msg=$('canva-msg');
   if(!canvaURL()){ msg.textContent='Falta configurar o Worker do Canva em Definições. Entretanto usa o botão PPTX editável.'; return; }
   btn.disabled=true; btn.textContent='A enviar para o Canva...';
@@ -1129,11 +1137,12 @@ async function criarNoCanva(){
     const r=await fetch(`${canvaURL()}/canva/import`,{method:'POST',headers:{'X-Sid':canvaSid(),'X-Title':String(CR.titulo).replace(/\*/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'').slice(0,50),'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:blob});
     const d=await r.json().catch(()=>({}));
     if(r.status===401){ msg.innerHTML='O Studio ainda não está ligado à tua conta Canva. <a href="#" onclick="ligarCanva();return false">Ligar agora</a>.'; }
-    else if(d.edit_url){ CR.canva=d.edit_url; CR.canvaId=d.design_id; msg.innerHTML=`Design criado no teu Canva. <a href="${esc(d.edit_url)}" target="_blank" rel="noopener">Abrir para editar</a>.`; window.open(d.edit_url,'_blank'); }
+    else if(d.edit_url){ CR.canva=d.edit_url; CR.canvaId=d.design_id; msg.innerHTML=`Design criado no teu Canva. <a href="${esc(d.edit_url)}" target="_blank" rel="noopener">Abrir para editar</a>.`; if(!silencioso) window.open(d.edit_url,'_blank'); }
     else if(d.pending){ msg.textContent='O Canva ainda está a processar. O design aparece na tua conta dentro de momentos.'; }
     else msg.textContent='Erro do Canva: '+(d.error||r.status);
   }catch(e){ msg.textContent=e.message; }
   btn.disabled=false; btn.textContent='Criar no Canva (editável)';
+  return !!CR.canvaId;
 }
 
 
@@ -1179,6 +1188,92 @@ async function garantirIdentidade(){
   const v=P().visual; const velho=!v.analisadoEm||Date.now()-v.analisadoEm>7*86400000;
   if(velho && (DB.cfg.mapa||{})[DB.ativo] && canvaURL()) await analisarIdentidade(true);
   if(!P().visual.analisadoEm && !AVISOU_IDENT){ AVISOU_IDENT=true; toast('Identidade ainda não analisada. Em Definições, usa "Analisar a partir de imagens" ou liga a página.'); }
+}
+
+// ════════════════════════════════════════════════════════════
+// AUTOMÁTICO DIÁRIO: pesquisa de temas (Worker) + criar e agendar
+// ════════════════════════════════════════════════════════════
+let AUTO=null;
+function autoCfgLocal(){ const p=P(); p.auto=Object.assign({escolhidos:[],tipo:'carrossel45',horas:'11:00, 19:00',page:'',ig:true,fb:true},p.auto||{}); return p.auto; }
+async function autoFetch(path,body){
+  const r=await fetch(`${canvaURL()}${path}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Sid':canvaSid()},body:body?JSON.stringify(body):undefined});
+  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||('Erro '+r.status)); return d;
+}
+async function renderAuto(){
+  const el=$('auto-body'); if(!canvaURL()){ el.innerHTML='<p class="err">Falta o endereço do Worker em Definições.</p>'; return; }
+  const a=autoCfgLocal(); await carregarMeta();
+  try{ AUTO=await autoFetch('/auto/estado?perfil='+DB.ativo); }catch(e){ el.innerHTML='<p class="err">Não consegui falar com o Worker: '+esc(e.message)+'</p>'; return; }
+  const c=AUTO.cfg, t=AUTO.temas;
+  if(!a.page) a.page=(DB.cfg.mapa||{})[DB.ativo]||'';
+  const foco=c.foco||((P().temas||[]).join(', '));
+  el.innerHTML=`
+    ${AUTO.chave?'':'<div class="item"><b class="err">Falta a chave no Worker.</b><p class="small">No Cloudflare, Worker turbotrafego-canva, Settings, Variables and Secrets, Add, tipo Secret, nome ANTHROPIC_API_KEY, cola a tua chave e faz Deploy. Sem isto a pesquisa automática não corre.</p></div>'}
+    <div class="item"><h4>1. Pesquisa diária de temas virais · perfil ${esc(P().nome)}</h4>
+      <div class="row"><label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="au-ativo" style="width:auto" ${c.ativo?'checked':''}> Pesquisar todos os dias às</label><input type="time" id="au-hora" value="${esc(c.hora||'08:00')}" style="width:auto"> <span class="muted small">hora de Lisboa</span></div>
+      <label>Foco da pesquisa</label><textarea id="au-foco" rows="3" placeholder="Ex: marketing digital e IA para donos de negócio em Portugal">${esc(foco)}</textarea>
+      <div class="row" style="margin-top:8px"><button class="btn" onclick="autoGuardarCfg()">Guardar</button><button class="btn2" id="au-pesq" onclick="autoPesquisarAgora()">Pesquisar agora</button></div>
+      <p class="small muted" id="au-msg">${t&&t.em?'Última pesquisa: '+esc(new Date(t.em).toLocaleString('pt-PT'))+(t.erro?'. Erro: '+esc(t.erro):''):'Ainda sem pesquisas.'}</p></div>
+    <div class="item"><h4>2. Temas de hoje</h4>
+      ${t&&t.temas&&t.temas.length?t.temas.map(x=>`<label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="checkbox" style="width:auto;margin-top:4px" data-tema="${esc(x.id)}" ${a.escolhidos.includes(x.id)?'checked':''} onchange="autoEscolher()"><span><b>${esc(x.titulo)}</b><br><span class="small muted">${esc(x.porque)} · ${esc(x.fonte)}</span>${x.gancho?`<br><span class="small">Gancho: ${esc(x.gancho)}</span>`:''}</span></label>`).join(''):'<p class="muted">Sem temas ainda. Carrega em "Pesquisar agora" ou espera pela hora definida.</p>'}
+    </div>
+    <div class="item"><h4>3. Conteúdo e publicação</h4>
+      <label>Tipo de conteúdo</label><select id="au-tipo" onchange="autoEscolher()"><option value="carrossel45" ${a.tipo==='carrossel45'?'selected':''}>Carrossel 4:5</option><option value="post45" ${a.tipo==='post45'?'selected':''}>Estático 4:5</option><option value="reel" ${a.tipo==='reel'?'selected':''}>Reel</option></select>
+      <label>Horas de publicação (uma por tema escolhido, pela ordem)</label><input id="au-horas" value="${esc(a.horas)}" onchange="autoEscolher()" placeholder="11:00, 19:00">
+      <label>Conta de destino</label><select id="au-page" onchange="autoEscolher()">${opcoesPaginas(a.page)}</select>
+      <div class="row"><label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="au-ig" style="width:auto" ${a.ig?'checked':''} onchange="autoEscolher()"> Instagram</label><label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="au-fb" style="width:auto" ${a.fb?'checked':''} onchange="autoEscolher()"> Facebook</label></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="au-criar" onclick="autoPedirConfirmacao()">Criar e agendar o conteúdo de hoje</button></div>
+      <p class="small muted" id="au-prog"></p>
+      <p class="small muted">A criação dos criativos acontece neste separador (precisa do Studio aberto). A publicação nas horas escolhidas já corre sozinha no Worker.</p></div>`;
+}
+async function autoGuardarCfg(){
+  try{ await autoFetch('/auto/cfg',{perfil:DB.ativo,ativo:$('au-ativo').checked,hora:$('au-hora').value,foco:$('au-foco').value}); toast('Pesquisa diária guardada'); renderAuto(); }catch(e){ toast(e.message); }
+}
+async function autoPesquisarAgora(){
+  const b=$('au-pesq'); b.disabled=true; b.textContent='A pesquisar, pode demorar 1 minuto...';
+  try{ await autoFetch('/auto/cfg',{perfil:DB.ativo,ativo:$('au-ativo').checked,hora:$('au-hora').value,foco:$('au-foco').value}); await autoFetch('/auto/pesquisar',{perfil:DB.ativo}); }catch(e){ toast(e.message); }
+  renderAuto();
+}
+function autoEscolher(){
+  const a=autoCfgLocal();
+  a.escolhidos=[...document.querySelectorAll('[data-tema]')].filter(x=>x.checked).map(x=>x.dataset.tema);
+  a.tipo=$('au-tipo').value; a.horas=$('au-horas').value; a.page=$('au-page').value; a.ig=$('au-ig').checked; a.fb=$('au-fb').checked; guardarDB();
+}
+function autoPlano(){
+  const a=autoCfgLocal(); const temas=((AUTO&&AUTO.temas&&AUTO.temas.temas)||[]).filter(x=>a.escolhidos.includes(x.id));
+  const horas=String(a.horas).split(/[,;\s]+/).filter(h=>/^\d{1,2}:\d\d$/.test(h)).map(h=>h.padStart(5,'0'));
+  const page=paginaEscolhida(a.page); const agora=new Date();
+  return {a,temas,horas,page,itens:temas.map((t,i)=>{ const h=horas[i]; let d=h?new Date(`${hojeISO()}T${h}:00`):null; if(d&&d<new Date(agora.getTime()+5*60000)) d=new Date(d.getTime()+86400000); return {tema:t,quando:d}; })};
+}
+function autoPedirConfirmacao(){
+  const pl=autoPlano(), a=pl.a;
+  if(!pl.temas.length){ toast('Escolhe pelo menos um tema'); return; }
+  if(pl.horas.length<pl.temas.length){ toast('Faltam horas: uma por tema escolhido'); return; }
+  if(!pl.page){ toast('Escolhe a conta de destino'); return; }
+  const ig=a.ig&&!!pl.page.ig, fb=a.fb&&!pl.page.direto; if(!ig&&!fb){ toast('Escolhe Instagram ou Facebook'); return; }
+  const onde=[ig?'Instagram @'+pl.page.ig.username:'',fb?'Facebook '+pl.page.name:''].filter(Boolean).join(' e ');
+  const rot={carrossel45:'Carrossel 4:5',post45:'Estático 4:5',reel:'Reel'}[a.tipo];
+  abrirModal(`<h3>Confirmar criação e agendamento</h3><p style="margin-top:8px"><b>Onde:</b> ${esc(onde)}</p><p><b>Tipo:</b> ${esc(rot)}</p>
+    ${pl.itens.map(x=>`<div class="item small"><b>${esc(x.quando.toLocaleString('pt-PT'))}</b><br>${esc(x.tema.titulo)}</div>`).join('')}
+    <p class="small muted">As legendas e os criativos são feitos agora. Cada publicação vai para a fila e sai sozinha à hora indicada. Podes cancelar em Publicações agendadas.</p>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="autoExecutar(${ig},${fb})">Confirmo, criar e agendar</button><button class="btn2" onclick="fecharModal()">Cancelar</button></div>`);
+}
+async function autoExecutar(ig,fb){
+  fecharModal(); const pl=autoPlano(), prog=$('au-prog'), btn=$('au-criar'); btn.disabled=true; const resultados=[];
+  go('carrosseis');
+  for(let i=0;i<pl.itens.length;i++){
+    const it=pl.itens[i], t=it.tema; const passo=m=>{ if($('au-prog')) $('au-prog').textContent=`Tema ${i+1} de ${pl.itens.length}: ${m}`; };
+    try{
+      passo('a criar o conteúdo'); CR=null; setFormato(pl.a.tipo,false); $('cr-tema').value=t.titulo+(t.gancho?'. Gancho sugerido: '+t.gancho:'')+(t.porque?'. Contexto: '+t.porque:''); setErr('cr-err','');
+      await gerarCarrossel(); if(!CR||!CR.slides||!CR.slides.length) throw new Error($('cr-err').textContent||'Não gerou conteúdo');
+      passo('a enviar para o Canva'); const ok=await criarNoCanva(true); if(!ok) throw new Error($('canva-msg').textContent||'Canva não devolveu o design');
+      passo('a agendar'); const tipo=tipoPublicacao();
+      const r=await fetch(`${canvaURL()}/publish`,{method:'POST',headers:{'Content-Type':'application/json','X-Sid':canvaSid()},body:JSON.stringify({designId:CR.canvaId,tipo,legenda:$('cr-legenda').value,pageId:pl.page.id,ig,fb,perfil:DB.ativo,titulo:CR.titulo,quando:it.quando.toISOString()})});
+      const d=await r.json(); if(!d.ok) throw new Error(d.error||r.status);
+      const p=P(); p.agenda.push({id:uid(),job:d.id,data:it.quando.toISOString().slice(0,10),titulo:CR.titulo,tipo,feito:false}); guardarDB();
+      resultados.push(`Agendado ${it.quando.toLocaleString('pt-PT')}: ${t.titulo}`);
+    }catch(e){ resultados.push(`Falhou "${t.titulo}": ${e.message}`); }
+  }
+  go('auto'); setTimeout(()=>{ const pg=$('au-prog'); if(pg) pg.innerHTML=resultados.map(esc).join('<br>'); },800);
 }
 
 // ════════════════════════════════════════════════════════════

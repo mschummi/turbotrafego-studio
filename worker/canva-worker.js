@@ -340,15 +340,81 @@ async function metaRoutes(req, env, url, ctx) {
   return null;
 }
 
+// ---------- AUTOMÁTICO: pesquisa diária de temas virais ----------
+// Precisa do Secret ANTHROPIC_API_KEY (Settings, Variables and Secrets, tipo Secret).
+function lisboaAgora() {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+  const g = t => f.find(x => x.type === t).value; const h = g('hour') === '24' ? '00' : g('hour');
+  return { data: g('year') + '-' + g('month') + '-' + g('day'), hm: h + ':' + g('minute') };
+}
+async function pesquisarTemas(env, sid, perfil, cfg) {
+  const chave = 'temas:' + sid + ':' + perfil;
+  if (!env.ANTHROPIC_API_KEY) { await env.CANVA_KV.put(chave, JSON.stringify({ erro: 'Falta o Secret ANTHROPIC_API_KEY no Worker.', em: new Date().toISOString(), temas: [] }), { expirationTtl: 60 * 60 * 24 * 3 }); return; }
+  const hoje = lisboaAgora().data;
+  const pedido = 'Hoje é ' + hoje + '. Pesquisa na web o que está a viralizar AGORA (últimas 48 horas) e que um criador de conteúdo português pode aproveitar. Foco do perfil: ' + (cfg.foco || 'marketing digital, IA e negócios') + '. Procura temas, notícias, formatos e ganchos com tração real no Instagram, TikTok, LinkedIn, YouTube e notícias em Portugal e no mundo. Escolhe 8 temas concretos, cada um com um ângulo aplicável ao foco. Escreve em Português de Portugal, sem travessões. Devolve APENAS um array JSON: [{"titulo":"tema em frase curta","porque":"porque está a viralizar, em 1 frase","gancho":"gancho de abertura sugerido","fonte":"nome da fonte ou rede"}]';
+  let temas = [], erro = '';
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 3000, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 6 }], messages: [{ role: 'user', content: pedido }] }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error((d.error && d.error.message) || ('API ' + r.status));
+    const txt = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    const a = txt.indexOf('['), b = txt.lastIndexOf(']');
+    if (a < 0 || b < a) throw new Error('Resposta sem lista de temas');
+    temas = JSON.parse(txt.slice(a, b + 1)).slice(0, 10).map(t => ({ id: rand(6), titulo: String(t.titulo || '').replace(/[—–]/g, ',').slice(0, 160), porque: String(t.porque || '').replace(/[—–]/g, ',').slice(0, 240), gancho: String(t.gancho || '').replace(/[—–]/g, ',').slice(0, 200), fonte: String(t.fonte || '').slice(0, 80) })).filter(t => t.titulo);
+  } catch (e) { erro = String(e.message || e).slice(0, 200); }
+  await env.CANVA_KV.put(chave, JSON.stringify({ data: hoje, em: new Date().toISOString(), temas, erro }), { expirationTtl: 60 * 60 * 24 * 3 });
+}
+async function correrAuto(env) {
+  const { data, hm } = lisboaAgora();
+  const list = await env.CANVA_KV.list({ prefix: 'auto:' });
+  for (const k of list.keys) {
+    const cfg = JSON.parse(await env.CANVA_KV.get(k.name) || 'null');
+    if (!cfg || !cfg.ativo || !cfg.hora || hm < cfg.hora || cfg.ultimaData === data) continue;
+    cfg.ultimaData = data; await env.CANVA_KV.put(k.name, JSON.stringify(cfg)); // trava antes de correr
+    const [, sid, perfil] = k.name.split(':');
+    await pesquisarTemas(env, sid, perfil, cfg);
+  }
+}
+async function autoRoutes(req, env, url, ctx) {
+  if (!url.pathname.startsWith('/auto/')) return null;
+  const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);
+  const perfil = (url.searchParams.get('perfil') || '').replace(/[^a-z]/g, '').slice(0, 12);
+  if (url.pathname === '/auto/estado') {
+    if (!perfil) return json(env, { error: 'Falta o perfil' }, 400);
+    const cfg = JSON.parse(await env.CANVA_KV.get('auto:' + sid + ':' + perfil) || 'null') || { ativo: false, hora: '08:00', foco: '' };
+    const temas = JSON.parse(await env.CANVA_KV.get('temas:' + sid + ':' + perfil) || 'null');
+    return json(env, { chave: !!env.ANTHROPIC_API_KEY, cfg, temas, agora: lisboaAgora() });
+  }
+  if (url.pathname === '/auto/cfg' && req.method === 'POST') {
+    const b = await req.json(); const p = String(b.perfil || '').replace(/[^a-z]/g, '').slice(0, 12); if (!p) return json(env, { error: 'Falta o perfil' }, 400);
+    const hora = /^\d\d:\d\d$/.test(b.hora || '') ? b.hora : '08:00';
+    const ant = JSON.parse(await env.CANVA_KV.get('auto:' + sid + ':' + p) || 'null') || {};
+    const cfg = { ativo: !!b.ativo, hora, foco: String(b.foco || '').slice(0, 800), ultimaData: hora !== ant.hora ? '' : (ant.ultimaData || '') };
+    await env.CANVA_KV.put('auto:' + sid + ':' + p, JSON.stringify(cfg)); return json(env, { ok: true, cfg });
+  }
+  if (url.pathname === '/auto/pesquisar' && req.method === 'POST') {
+    const b = await req.json(); const p = String(b.perfil || '').replace(/[^a-z]/g, '').slice(0, 12); if (!p) return json(env, { error: 'Falta o perfil' }, 400);
+    const cfg = JSON.parse(await env.CANVA_KV.get('auto:' + sid + ':' + p) || 'null') || { foco: String(b.foco || '') };
+    if (!env.ANTHROPIC_API_KEY) return json(env, { error: 'Falta o Secret ANTHROPIC_API_KEY no Worker.' }, 501);
+    await pesquisarTemas(env, sid, p, cfg);
+    return json(env, { ok: true, temas: JSON.parse(await env.CANVA_KV.get('temas:' + sid + ':' + p) || 'null') });
+  }
+  return null;
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(correrFila(env, env.PUBLIC_BASE || 'https://turbotrafego-canva.souwer2007.workers.dev'));
+    ctx.waitUntil(correrAuto(env));
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders(env) });
 
     try {
+      const autoRes = await autoRoutes(req, env, url, ctx);
+      if (autoRes) return autoRes;
       const metaRes = await metaRoutes(req, env, url, ctx);
       if (metaRes) return metaRes;
 

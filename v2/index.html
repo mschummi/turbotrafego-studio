@@ -159,6 +159,7 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
   <button class="nav-b" data-v="ideias" onclick="go('ideias')">Ideias</button>
   <button class="nav-b" data-v="calendario" onclick="go('calendario')">Calendário</button>
   <button class="nav-b" data-v="posts" onclick="go('posts')">Os meus posts</button>
+  <button class="nav-b" data-v="publicacoes" onclick="go('publicacoes')">Publicações agendadas</button>
   <div class="nav-h">Conta</div>
   <button class="nav-b" data-v="definicoes" onclick="go('definicoes')">Definições e backup</button>
   <div class="aside-foot" id="foot-info"></div>
@@ -238,7 +239,8 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
       <div class="row" id="cr-fmts">
         <button class="btn2" data-f="post" onclick="setFormato('post')">Post estático 3:4</button>
         <button class="btn2" data-f="post45" onclick="setFormato('post45')">Post 4:5</button>
-        <button class="btn2" data-f="carrossel" onclick="setFormato('carrossel')">Carrossel</button>
+        <button class="btn2" data-f="carrossel" onclick="setFormato('carrossel')">Carrossel 3:4</button>
+        <button class="btn2" data-f="carrossel45" onclick="setFormato('carrossel45')">Carrossel 4:5</button>
         <button class="btn2" data-f="reel" onclick="setFormato('reel')">Reel (capa e textos no ecrã)</button>
       </div>
       <label>Tema</label>
@@ -271,6 +273,17 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
       <div class="slides" id="cr-slides"></div>
       <div class="card" id="cr-reel-extra" style="margin-top:14px;display:none"><h3>Reel</h3><p class="small muted">A primeira página é a capa. As outras são os textos no ecrã de cada bloco. No Canva, larga o teu vídeo ou o b-roll do Higgsfield em cada página e exporta como vídeo MP4.</p><div class="row" style="margin-top:8px"><button class="btn2" onclick="baixarSRT()">Legendas .srt</button><button class="btn2" onclick="copiar(CR.roteiro||'')">Copiar roteiro</button></div></div>
       <div class="card" style="margin-top:14px"><h3>Legenda</h3><textarea id="cr-legenda" rows="6"></textarea><div class="row" style="margin-top:8px"><button class="btn2" onclick="copiar(document.getElementById('cr-legenda').value)">Copiar legenda</button></div></div>
+      <div class="card" style="margin-top:14px;border-color:var(--gold)">
+        <h3>Aprovar e publicar</h3>
+        <p class="small muted">Publica a versão final que está no Canva, com as tuas edições, e a legenda acima. Primeiro carrega em "Criar no Canva" e edita lá o que for preciso.</p>
+        <div id="pub-aviso" class="err"></div>
+        <div class="grid3">
+          <div><label>Página</label><select id="pub-page"></select></div>
+          <div><label>Onde</label><div class="row" style="padding-top:6px"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" id="pub-ig" checked style="width:auto"> Instagram</label><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" id="pub-fb" checked style="width:auto"> Facebook</label></div></div>
+          <div><label>Quando (vazio publica já)</label><input type="datetime-local" id="pub-quando"></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="btn-pub" onclick="pedirAprovacao()">Aprovar e publicar</button><span class="small muted" id="pub-msg"></span></div>
+      </div>
     </div>
   </section>
 
@@ -307,6 +320,13 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
       <div class="row"><button class="btn" onclick="novoPost()">Adicionar post</button><button class="btn2" onclick="document.getElementById('imp-posts').click()">Importar CSV ou JSON</button><input type="file" id="imp-posts" accept=".csv,.json" style="display:none" onchange="importarPosts(this)"></div></div>
     <p class="muted small" style="margin-bottom:12px">CSV com colunas: data, tipo, titulo, texto, resultado. JSON: lista de objetos com os mesmos campos.</p>
     <div id="posts-list"></div>
+  </section>
+
+  <!-- PUBLICACOES -->
+  <section class="view" id="v-publicacoes">
+    <div class="vh"><div><h2>Publicações <em>agendadas</em></h2><p>O que aprovaste para o Instagram e o Facebook. O Worker publica à hora marcada, mesmo com o Studio fechado.</p></div>
+      <button class="btn2" onclick="renderPublicacoes()">Atualizar</button></div>
+    <div id="pub-list"></div>
   </section>
 
   <!-- DEFINICOES -->
@@ -346,6 +366,15 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
       <input id="set-canva" placeholder="https://turbotrafego-canva.souwer2007.workers.dev" onchange="guardarCanvaURL()">
       <div class="row" style="margin-top:10px"><button class="btn" onclick="ligarCanva()">Ligar ao Canva</button><button class="btn2" onclick="desligarCanva()">Desligar</button><span class="muted small" id="canva-estado"></span></div>
       <p class="muted small" style="margin-top:8px">A ligação usa a tua conta Canva por OAuth. O segredo da app fica só no Worker da Cloudflare, nunca neste browser.</p>
+    </div>
+    <div class="card">
+      <h3>Instagram e Facebook</h3>
+      <div class="row"><button class="btn" onclick="ligarMeta()">Ligar ao Meta</button><span class="muted small" id="meta-estado"></span></div>
+      <div class="grid2" style="margin-top:6px">
+        <div><label>Página do perfil TurboTráfego</label><select id="map-turbo" onchange="guardarMapa()"></select></div>
+        <div><label>Página do perfil Pessoal</label><select id="map-pessoal" onchange="guardarMapa()"></select></div>
+      </div>
+      <p class="muted small" style="margin-top:8px">Cada página de Facebook publica também no Instagram profissional que tem ligado.</p>
     </div>
     <div class="card">
       <h3>Backup</h3>
@@ -504,7 +533,7 @@ function go(v){
   VIEW=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   document.querySelectorAll('.nav-b[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:renderDef};
+  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:()=>{renderDef();renderMeta();},publicacoes:renderPublicacoes};
   if(r[v]) r[v]();
   window.scrollTo(0,0);
   if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
@@ -682,23 +711,23 @@ function renderGanchos(){
 // ════════════════════════════════════════════════════════════
 let CR=null; const IMG_CACHE={};
 let W=1080,H=1440, FMT='carrossel';
-const FORMATOS={post:{w:1080,h:1440},post45:{w:1080,h:1350},carrossel:{w:1080,h:1440},reel:{w:1080,h:1920}};
+const FORMATOS={post:{w:1080,h:1440},post45:{w:1080,h:1350},carrossel:{w:1080,h:1440},carrossel45:{w:1080,h:1350},reel:{w:1080,h:1920}};
 function setFormato(f,manter){
   FMT=f; W=FORMATOS[f].w; H=FORMATOS[f].h;
   document.querySelectorAll('#cr-fmts button').forEach(b=>{ b.className=b.dataset.f===f?'btn':'btn2'; });
-  $('cr-n-wrap').style.display = f==='carrossel'?'':'none';
-  $('cr-est').parentElement.style.display = f==='carrossel'?'':'none';
+  $('cr-n-wrap').style.display = (f==='carrossel'||f==='carrossel45')?'':'none';
+  $('cr-est').parentElement.style.display = (f==='carrossel'||f==='carrossel45')?'':'none';
   if(!manter && CR && CR.formato!==f){ $('cr-out').style.display='none'; CR=null; }
 }
 async function gerarCarrossel(){
   const tema=$('cr-tema').value.trim(); if(!tema){ setErr('cr-err','Escreve o tema.'); return; }
   setErr('cr-err',''); setLoad('cr-load',true); $('btn-cr').disabled=true;
-  const n=FMT==='carrossel'?+$('cr-n').value:1;
+  const n=(FMT==='carrossel'||FMT==='carrossel45')?+$('cr-n').value:1;
   const ratio = FMT==='reel'?'9:16 vertical':FMT==='post45'?'4:5 vertical':'3:4 vertical';
   const regraImg = `prompt em inglês para Higgsfield, ${ratio}, fotografia realista, ambiente escuro e moody, absolutamente sem texto, letras, números, logótipos ou ecrãs legíveis`;
   const regraTit = 'com UMA palavra-chave entre asteriscos, ex: A tua *ambição* não combina com o teu sábado';
   let papel, pedido;
-  if(FMT==='carrossel'){
+  if((FMT==='carrossel'||FMT==='carrossel45')){
     papel='És o Gerador de Carrosséis. Escreves carrosséis de Instagram que se leem sem esforço: uma ideia por slide, título curto, texto curto. Slide 1 é a capa com um gancho que gera tensão. O último slide é o CTA do perfil. Nada de listas soltas de dicas genéricas.';
     pedido=`Tema: ${tema}\nEstrutura: ${$('cr-est').value}\nNúmero de slides: ${n}\nCTA padrão do perfil: ${P().visual.cta}\n\nDevolve APENAS JSON válido:\n{"titulo":"título interno","slides":[{"titulo":"máx. 8 palavras, ${regraTit}","texto":"máx. 30 palavras, pode ser vazio na capa","prompt_imagem":"${regraImg}"}],"legenda":"legenda com gancho, desenvolvimento curto e CTA","hashtags":["#exemplo"]}\nExatamente ${n} slides.`;
   } else if(FMT==='reel'){
@@ -724,8 +753,8 @@ async function gerarCarrossel(){
 }
 function novoCarrosselVazio(){
   const tema=$('cr-tema').value||'Título';
-  const n=FMT==='carrossel'?+$('cr-n').value:FMT==='reel'?4:1;
-  CR={id:uid(),formato:FMT,titulo:tema,slides:Array.from({length:n},(_,i)=>({titulo:i===0?tema:(FMT==='carrossel'&&i===n-1?'Queres isto no teu *negócio*?':'Texto '+(i+1)),texto:FMT==='carrossel'&&i===n-1?P().visual.cta:'',prompt:'',img:'',tempo:FMT==='reel'&&i>0?`${(i-1)*5} a ${i*5} s`:''})),legenda:''};
+  const n=(FMT==='carrossel'||FMT==='carrossel45')?+$('cr-n').value:FMT==='reel'?4:1;
+  CR={id:uid(),formato:FMT,titulo:tema,slides:Array.from({length:n},(_,i)=>({titulo:i===0?tema:((FMT==='carrossel'||FMT==='carrossel45')&&i===n-1?'Queres isto no teu *negócio*?':'Texto '+(i+1)),texto:(FMT==='carrossel'||FMT==='carrossel45')&&i===n-1?P().visual.cta:'',prompt:'',img:'',tempo:FMT==='reel'&&i>0?`${(i-1)*5} a ${i*5} s`:''})),legenda:''};
   mostrarCarrossel();
 }
 function reelDoRoteiro(){
@@ -743,6 +772,7 @@ function mostrarCarrossel(){
   setFormato(CR.formato||FMT,true);
   $('cr-out').style.display='block';
   $('cr-reel-extra').style.display=CR.formato==='reel'?'block':'none';
+  prepararPublicar();
   $('cr-legenda').value=CR.legenda||'';
   $('cr-slides').innerHTML=CR.slides.map((s,i)=>`
     <div class="slide-ed">
@@ -827,7 +857,7 @@ async function desenharSlide(ctx,i,opts={}){
     addBox('title',s.titulo,tt,M,y,W-2*M,'center',1.02,fg,v.font,v.fontW); y+=tt.h;
     if(bodyFit){ y+=36; ctx.font=bodyFont(bodyFit.size); if(!semTexto) drawRich(ctx,bodyFit,M,y,W-2*M,'center',1.35,bodyCol,v.hl,false); addBox('body',s.texto,bodyFit,M,y,W-2*M,'center',1.35,bodyCol,'DM Sans','400'); }
     ctx.font='500 24px '+FONT_FALLBACK; ctx.fillStyle=claro?'#666':'#8A8F98'; ctx.textAlign='center';
-    ctx.fillText(ultimo?(P().handle||''):(capa?(FMT==='carrossel'?'desliza':''):(FMT==='reel'?'':`${i+1}/${n}`)),W/2,H-base-70); ctx.textAlign='left';
+    ctx.fillText(ultimo?(P().handle||''):(capa?((FMT==='carrossel'||FMT==='carrossel45')?'desliza':''):(FMT==='reel'?'':`${i+1}/${n}`)),W/2,H-base-70); ctx.textAlign='left';
     return boxes;
   }
 
@@ -836,13 +866,13 @@ async function desenharSlide(ctx,i,opts={}){
   if(img){ const sc=Math.max(W/img.width,H/img.height); const iw=img.width*sc, ih=img.height*sc; ctx.drawImage(img,(W-iw)/2,(H-ih)/2,iw,ih); }
   const cx=W/2; ctx.fillStyle=v.ac; halo(ctx,!!img);
   // losango, círculo, triângulo
-  const sy=topo; if(FMT==='carrossel'){ ctx.save(); ctx.translate(cx-110,112+sy); ctx.rotate(Math.PI/4); ctx.fillRect(-13,-13,26,26); ctx.restore();
+  const sy=topo; if((FMT==='carrossel'||FMT==='carrossel45')){ ctx.save(); ctx.translate(cx-110,112+sy); ctx.rotate(Math.PI/4); ctx.fillRect(-13,-13,26,26); ctx.restore();
   ctx.beginPath(); ctx.arc(cx,112+sy,14,0,Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.moveTo(cx+110,96+sy); ctx.lineTo(cx+128,128+sy); ctx.lineTo(cx+92,128+sy); ctx.closePath(); ctx.fill();
   ctx.font='700 30px '+FONT_FALLBACK; ctx.textAlign='center'; ctx.fillText(`${i+1} / ${n}`,cx,158+sy); ctx.textAlign='left'; }
   ctx.shadowColor='transparent';
   const tt=fitRich(ctx,s.titulo,titleFont,W-2*M,capa?520:400,capa?104:88,52,1.08,true);
-  let y=(FMT==='carrossel'?222:150)+topo;
+  let y=((FMT==='carrossel'||FMT==='carrossel45')?222:150)+topo;
   ctx.font=titleFont(tt.size); if(!semTexto) drawRich(ctx,tt,M,y,W-2*M,'center',1.08,img?'#FFFFFF':fg,v.hl,!!img);
   addBox('title',s.titulo,tt,M,y,W-2*M,'center',1.08,img?'#FFFFFF':fg,v.font,v.fontW); y+=tt.h;
   if((s.texto||'').trim()){
@@ -919,12 +949,88 @@ async function criarNoCanva(){
     const r=await fetch(`${canvaURL()}/canva/import`,{method:'POST',headers:{'X-Sid':canvaSid(),'X-Title':String(CR.titulo).replace(/\*/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'').slice(0,50),'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:blob});
     const d=await r.json().catch(()=>({}));
     if(r.status===401){ msg.innerHTML='O Studio ainda não está ligado à tua conta Canva. <a href="#" onclick="ligarCanva();return false">Ligar agora</a>.'; }
-    else if(d.edit_url){ CR.canva=d.edit_url; msg.innerHTML=`Design criado no teu Canva. <a href="${esc(d.edit_url)}" target="_blank" rel="noopener">Abrir para editar</a>.`; window.open(d.edit_url,'_blank'); }
+    else if(d.edit_url){ CR.canva=d.edit_url; CR.canvaId=d.design_id; msg.innerHTML=`Design criado no teu Canva. <a href="${esc(d.edit_url)}" target="_blank" rel="noopener">Abrir para editar</a>.`; window.open(d.edit_url,'_blank'); }
     else if(d.pending){ msg.textContent='O Canva ainda está a processar. O design aparece na tua conta dentro de momentos.'; }
     else msg.textContent='Erro do Canva: '+(d.error||r.status);
   }catch(e){ msg.textContent=e.message; }
   btn.disabled=false; btn.textContent='Criar no Canva (editável)';
 }
+
+
+// ════════════════════════════════════════════════════════════
+// META: PUBLICAR NO INSTAGRAM E FACEBOOK
+// ════════════════════════════════════════════════════════════
+let META={ligado:false,pages:[]};
+function ligarMeta(){ if(!canvaURL()){ toast('Falta o Worker em Definições'); return; } location.href=`${canvaURL()}/meta/login?sid=${encodeURIComponent(canvaSid())}&return=${encodeURIComponent(location.origin+location.pathname)}`; }
+async function carregarMeta(){
+  if(!canvaURL()) return META;
+  try{ const r=await fetch(`${canvaURL()}/meta/accounts`,{headers:{'X-Sid':canvaSid()}}); META=await r.json(); }catch(e){ META={ligado:false,pages:[]}; }
+  META.pages=META.pages||[];
+  return META;
+}
+function opcoesPaginas(sel){ return '<option value="">Escolhe a página</option>'+META.pages.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}${p.ig?' + @'+esc(p.ig.username):' (sem Instagram)'}</option>`).join(''); }
+async function renderMeta(){
+  await carregarMeta();
+  const el=$('meta-estado'); if(!el) return;
+  el.textContent = META.ligado ? `Ligado: ${META.pages.length} páginas` : 'Ainda não ligado';
+  DB.cfg.mapa=DB.cfg.mapa||{};
+  $('map-turbo').innerHTML=opcoesPaginas(DB.cfg.mapa.turbo); $('map-pessoal').innerHTML=opcoesPaginas(DB.cfg.mapa.pessoal);
+}
+function guardarMapa(){ DB.cfg.mapa={turbo:$('map-turbo').value,pessoal:$('map-pessoal').value}; guardarDB(); toast('Páginas guardadas'); }
+async function prepararPublicar(){
+  await carregarMeta();
+  const map=(DB.cfg.mapa||{})[DB.ativo]||'';
+  $('pub-page').innerHTML=opcoesPaginas(map);
+  const av=$('pub-aviso'); av.textContent='';
+  if(!META.ligado) av.textContent='Liga primeiro o Studio ao Meta em Definições.';
+  else if(CR && (CR.formato==='post'||CR.formato==='carrossel')) av.textContent='Atenção: o Instagram não aceita 3:4 (1080x1440) por API. Para publicar daqui no Instagram usa Post 4:5 ou Carrossel 4:5. No Facebook o 3:4 passa.';
+}
+function tipoPublicacao(){ return CR.formato==='reel'?'reel':((CR.formato==='carrossel'||CR.formato==='carrossel45')?'carrossel':'post'); }
+function pedirAprovacao(){
+  if(!CR) return;
+  if(!CR.canvaId){ $('pub-msg').textContent='Primeiro carrega em "Criar no Canva" e edita lá a versão final.'; return; }
+  const page=META.pages.find(p=>p.id===$('pub-page').value);
+  if(!page){ $('pub-msg').textContent='Escolhe a página.'; return; }
+  const ig=$('pub-ig').checked && !!page.ig, fb=$('pub-fb').checked;
+  if(!ig&&!fb){ $('pub-msg').textContent='Escolhe Instagram, Facebook ou os dois.'; return; }
+  const q=$('pub-quando').value; const quando=q?new Date(q):null;
+  if(quando && quando<new Date()){ $('pub-msg').textContent='A data já passou.'; return; }
+  const leg=$('cr-legenda').value.trim();
+  const onde=[ig?'Instagram @'+page.ig.username:'', fb?'Facebook '+page.name:''].filter(Boolean).join(' e ');
+  abrirModal(`<h3>Confirmar publicação</h3>
+    <p style="margin-top:8px"><b>${esc(tipoPublicacao())}</b> do design "${esc(CR.titulo)}" (versão atual no Canva)</p>
+    <p><b>Onde:</b> ${esc(onde)}</p>
+    <p><b>Quando:</b> ${quando?esc(quando.toLocaleString('pt-PT')):'agora'}</p>
+    <label>Legenda</label><div class="item small" style="white-space:pre-wrap;max-height:220px;overflow:auto">${esc(leg)||'<span class="muted">sem legenda</span>'}</div>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="publicar('${page.id}',${ig},${fb})">Confirmo, ${quando?'agendar':'publicar agora'}</button><button class="btn2" onclick="fecharModal()">Cancelar</button></div>`);
+}
+async function publicar(pageId,ig,fb){
+  fecharModal(); const btn=$('btn-pub'); btn.disabled=true; $('pub-msg').textContent='A enviar...';
+  const q=$('pub-quando').value;
+  try{
+    const r=await fetch(`${canvaURL()}/publish`,{method:'POST',headers:{'Content-Type':'application/json','X-Sid':canvaSid()},body:JSON.stringify({designId:CR.canvaId,tipo:tipoPublicacao(),legenda:$('cr-legenda').value,pageId,ig,fb,perfil:DB.ativo,titulo:CR.titulo,quando:q?new Date(q).toISOString():null})});
+    const d=await r.json();
+    if(!d.ok) throw new Error(d.error||r.status);
+    const p=P(); const data=(q||new Date().toISOString()).slice(0,10);
+    p.agenda.push({id:uid(),job:d.id,data,titulo:CR.titulo,tipo:tipoPublicacao(),feito:false}); guardarDB();
+    $('pub-msg').textContent = q?'Agendado. Acompanha em Publicações agendadas.':'A publicar. Demora 1 a 3 minutos, acompanha em Publicações agendadas.';
+  }catch(e){ $('pub-msg').textContent='Erro: '+e.message; }
+  btn.disabled=false;
+}
+async function renderPublicacoes(){
+  const el=$('pub-list'); el.innerHTML='<p class="muted">A carregar...</p>';
+  try{
+    const r=await fetch(`${canvaURL()}/jobs`,{headers:{'X-Sid':canvaSid()}}); const d=await r.json();
+    const cor={agendado:'var(--gold2)','a publicar':'var(--gold2)',publicado:'var(--ok)',erro:'var(--err)',cancelado:'var(--muted)'};
+    el.innerHTML=(d.jobs||[]).map(j=>`<div class="item"><span class="tag">${esc(j.tipo)}</span> <span class="tag">${esc(j.perfil||'')}</span> <b style="color:${cor[j.estado]||'inherit'}">${esc(j.estado)}</b> <span class="muted small">${esc(new Date(j.quando).toLocaleString('pt-PT'))} · ${j.ig?'Instagram ':''}${j.fb?'Facebook':''}</span>
+      <h4>${esc(j.titulo||'Sem título')}</h4>${j.erro?`<p class="err">${esc(j.erro)}</p>`:''}
+      <div class="small muted" style="max-height:3em;overflow:hidden">${esc(j.legenda)}</div>
+      ${j.estado==='agendado'?`<div class="acts"><button class="btn3 danger" onclick="cancelarJob('${j.id}')">Cancelar</button></div>`:''}</div>`).join('')||'<p class="muted">Nada agendado ainda.</p>';
+    // marca no calendário o que já saiu
+    let mud=false; Object.values(DB.perfis).forEach(p=>p.agenda.forEach(a=>{ const j=(d.jobs||[]).find(x=>x.id===a.job); if(j&&j.estado==='publicado'&&!a.feito){ a.feito=true; mud=true; } })); if(mud) guardarDB();
+  }catch(e){ el.innerHTML='<p class="err">Não consegui falar com o Worker.</p>'; }
+}
+async function cancelarJob(id){ await fetch(`${canvaURL()}/jobs/cancel`,{method:'POST',headers:{'Content-Type':'application/json','X-Sid':canvaSid()},body:JSON.stringify({id})}); renderPublicacoes(); }
 
 // ════════════════════════════════════════════════════════════
 // CÉREBRO
@@ -1146,7 +1252,8 @@ window.addEventListener('resize',()=>{ if(VIEW==='cerebro') desenharConstelacao(
 carregarDB();
 aplicarPerfil();
 setFormato('carrossel');
-if(location.hash.startsWith('#canva')){ const ok=location.hash==='#canva-ok'; history.replaceState(null,'',location.pathname+'#definicoes'); go('definicoes'); setTimeout(()=>toast(ok?'Canva ligado':'O Canva recusou a ligação'),300); }
+if(location.hash.startsWith('#meta')){ const ok=location.hash==='#meta-ok'; history.replaceState(null,'',location.pathname+'#definicoes'); go('definicoes'); setTimeout(()=>toast(ok?'Meta ligado':'O Meta recusou a ligação'),300); }
+else if(location.hash.startsWith('#canva')){ const ok=location.hash==='#canva-ok'; history.replaceState(null,'',location.pathname+'#definicoes'); go('definicoes'); setTimeout(()=>toast(ok?'Canva ligado':'O Canva recusou a ligação'),300); }
 else go((location.hash||'#hoje').slice(1).replace(/[^a-z]/g,'')||'hoje');
 </script>
 </body>

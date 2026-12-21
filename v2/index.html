@@ -371,6 +371,11 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
         <div class="row"><button class="btn" onclick="analisarIdentidade()">Analisar o Instagram ligado</button><label class="btn2" style="cursor:pointer">Analisar a partir de imagens<input type="file" accept="image/*" multiple hidden onchange="analisarImagens(this)"></label><span class="muted small" id="id-estado"></span></div>
         <div class="item small" id="id-resumo" style="white-space:pre-wrap;margin-top:8px"></div>
         <p class="muted small">Antes de criar, o Studio volta a ler o feed da página escolhida se a última análise tiver mais de 7 dias, e segue o que ler.</p>
+        <label>As minhas fotos (para os fundos dos criativos)</label>
+        <p class="muted small">Sobe fotos tuas, de eventos, treino ou retratos. Quando há fotos aqui, o Studio usa-as nos fundos em vez de imagens geradas, porque o gerador não desenha a tua cara.</p>
+        <div class="row"><label class="btn2" style="cursor:pointer">Adicionar fotos<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(this)"></label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="set-usarfotos" onchange="guardarVisual()" style="width:auto"> Usar as minhas fotos nos criativos</label></div>
+        <div id="fotos-grid" class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div>
         <label>CTA padrão</label><input id="set-cta" onchange="guardarVisual()">
         <label>Logótipo (PNG ou JPG)</label>
         <div class="row"><input type="file" accept="image/*" onchange="carregarLogo(this)" style="flex:1"><button class="btn3 danger" onclick="removerLogo()">Remover</button></div>
@@ -798,7 +803,8 @@ function mostrarCarrossel(){
       <canvas id="cv-${i}" width="${W}" height="${H}"></canvas>
       ${s.tempo?`<div class="small muted" style="margin-top:6px">${esc(s.tempo)}${s.fala?': '+esc(s.fala):''}</div>`:''}<input value="${esc(s.titulo)}" oninput="CR.slides[${i}].titulo=this.value;renderSlide(${i})" placeholder="Título">
       <textarea rows="3" oninput="CR.slides[${i}].texto=this.value;renderSlide(${i})" placeholder="Texto">${esc(s.texto)}</textarea>
-      <div class="row" style="margin-top:6px"><button class="btn" id="gi-${i}" onclick="gerarImagemSlide(${i})">Gerar imagem</button>
+      <div class="row" style="margin-top:6px"><button class="btn" id="gi-${i}" onclick="CR.slides[${i}].forcarIA=true;gerarImagemSlide(${i})">Gerar imagem (IA)</button>
+        ${fotosPerfil().length?`<button class="btn2" onclick="CR.slides[${i}].fotoId='';fotoParaSlide(${i})">Foto minha</button>`:''}
         <label class="btn3" style="margin:0;display:inline">Carregar imagem<input type="file" accept="image/*" style="display:none" onchange="carregarImgSlide(${i},this)"></label>
         <button class="btn3 danger" onclick="CR.slides[${i}].img='';renderSlide(${i})">Tirar</button></div>
       <details><summary>Prompt da imagem</summary>
@@ -933,6 +939,26 @@ function guardarCarrosselComoIdeia(){ CR.legenda=$('cr-legenda').value; addIdeia
 // IMAGENS GERADAS E CRIATIVOS FEITOS
 // ════════════════════════════════════════════════════════════
 const IMG_SUFIXO=', photorealistic, dark moody cinematic lighting, shallow depth of field, no text, no letters, no numbers, no logos, no watermark, empty dark space in the lower third';
+function fotosPerfil(){ const p=P(); p.fotos=p.fotos||[]; return p.fotos; }
+function usarFotos(){ const v=P().visual; return fotosPerfil().length>0 && v.usarFotos!==false; }
+function reduzirFoto(file){ return new Promise((ok,ko)=>{ const u=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ const m=1600, k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u);
+  const t=document.createElement('canvas'); const kt=200/Math.max(c.width,c.height); t.width=Math.round(c.width*kt); t.height=Math.round(c.height*kt); t.getContext('2d').drawImage(c,0,0,t.width,t.height); ok({full:c.toDataURL('image/jpeg',0.88),thumb:t.toDataURL('image/jpeg',0.6)}); }; im.onerror=()=>ko(new Error('Imagem inválida')); im.src=u; }); }
+async function adicionarFotos(inp){
+  const fs=[...inp.files]; if(!fs.length) return; let n=0;
+  for(const f of fs){ try{ const r=await reduzirFoto(f); const id=uid(); await idbSet('foto:'+DB.ativo+':'+id,r.full); fotosPerfil().push({id,thumb:r.thumb}); n++; }catch(e){} }
+  inp.value=''; guardarDB(); renderFotos(); toast(n+' foto(s) adicionada(s)');
+}
+async function removerFoto(id){ await idbDel('foto:'+DB.ativo+':'+id); const a=fotosPerfil(); const i=a.findIndex(x=>x.id===id); if(i>=0) a.splice(i,1); guardarDB(); renderFotos(); }
+function renderFotos(){ const g=$('fotos-grid'); if(!g) return; const u=$('set-usarfotos'); if(u) u.checked=P().visual.usarFotos!==false;
+  g.innerHTML=fotosPerfil().map(f=>`<div style="position:relative"><img src="${f.thumb}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;display:block"><button class="btn3 danger" style="position:absolute;top:2px;right:2px;padding:0 6px" onclick="removerFoto('${f.id}')">x</button></div>`).join('')||'<span class="muted small">Ainda sem fotos.</span>'; }
+let _fotoIdx=0;
+async function fotoParaSlide(i){
+  const a=fotosPerfil(); if(!a.length) return false;
+  const usadas=new Set(CR.slides.map(x=>x.fotoId).filter(Boolean)); let f=a.find(x=>!usadas.has(x.id)); if(!f){ f=a[_fotoIdx%a.length]; _fotoIdx++; }
+  const d=await idbGet('foto:'+DB.ativo+':'+f.id); if(!d) return false;
+  CR.slides[i].img=d; CR.slides[i].fotoId=f.id; await renderSlide(i); return true;
+}
+const IMG_SUFIXO_P=', photorealistic, natural realistic light, professional photography, no text, no letters, no numbers, no logos, no watermark';
 let _idb;
 function idb(){ return _idb||(_idb=new Promise((ok,ko)=>{ const r=indexedDB.open('tt_studio_img',1); r.onupgradeneeded=()=>r.result.createObjectStore('i'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); })); }
 async function idbSet(k,v){ const d=await idb(); return new Promise((ok,ko)=>{ const t=d.transaction('i','readwrite'); t.objectStore('i').put(v,k); t.oncomplete=()=>ok(); t.onerror=()=>ko(t.error); }); }
@@ -941,17 +967,18 @@ async function idbDel(k){ const d=await idb(); return new Promise((ok)=>{ const 
 
 async function gerarImagemSlide(i,silencioso){
   const s=CR&&CR.slides[i]; if(!s) return 'erro';
+  if(usarFotos() && !s.forcarIA){ if(await fotoParaSlide(i)) return 'ok'; }
   if(!s.prompt){ if(!silencioso) toast('Este slide não tem prompt de imagem'); return 'sem-prompt'; }
   if(!canvaURL()){ setErr('cr-err','Falta o endereço do Worker em Definições.'); return 'fatal'; }
   const btn=$('gi-'+i); if(btn){ btn.disabled=true; btn.textContent='A gerar...'; }
   let res='ok';
   try{
-    const r=await fetch(`${canvaURL()}/ai/image`,{method:'POST',headers:{'Content-Type':'application/json','X-Sid':canvaSid()},body:JSON.stringify({prompt:s.prompt+IMG_SUFIXO})});
+    const r=await fetch(`${canvaURL()}/ai/image`,{method:'POST',headers:{'Content-Type':'application/json','X-Sid':canvaSid()},body:JSON.stringify({prompt:s.prompt+(DB.ativo==='pessoal'?IMG_SUFIXO_P:IMG_SUFIXO)})});
     const d=await r.json().catch(()=>({}));
     if(!r.ok||!d.image){ const e=new Error(d.error||('Falha ao gerar a imagem ('+r.status+')')); e.fatal=(r.status===501||r.status===401); throw e; }
     s.img='data:image/jpeg;base64,'+d.image; await renderSlide(i);
   }catch(e){ setErr('cr-err',e.message); res=e.fatal?'fatal':'erro'; }
-  if(btn){ btn.disabled=false; btn.textContent='Gerar imagem'; }
+  if(btn){ btn.disabled=false; btn.textContent='Gerar imagem (IA)'; }
   return res;
 }
 async function gerarImagensTodas(auto){
@@ -1412,7 +1439,7 @@ function importarPosts(inp){
 function renderDef(){
   const v=P().visual;
   $('set-key').value=getKey(); $('set-model').value=DB.cfg.model; $('set-proxy').value=DB.cfg.proxy;
-  $('set-nome').value=P().nome; $('set-handle').value=P().handle; $('set-header').value=v.header;
+  renderFotos(); $('set-nome').value=P().nome; $('set-handle').value=P().handle; $('set-header').value=v.header;
   $('set-bg').value=v.bg; $('set-ac').value=v.ac; $('set-hl').value=v.hl||'#5B6CFF'; $('set-cap').value=v.cap||'#7B2FF7'; $('set-light').value=v.light; $('set-cta').value=v.cta; $('set-font').value=v.font||'Barlow Condensed';
   $('id-estado').textContent = v.analisadoEm ? 'Analisado a '+new Date(v.analisadoEm).toLocaleDateString('pt-PT')+' ('+(v.analisadoDe||'')+')' : 'Ainda não analisado';
   $('id-resumo').textContent = P().cerebro.visual||'';
@@ -1424,7 +1451,7 @@ function guardarKey(){ const k=$('set-key').value.trim(); if(k&&!k.startsWith('s
 function guardarCfg(){ DB.cfg.model=$('set-model').value.trim()||'claude-sonnet-4-6'; DB.cfg.proxy=$('set-proxy').value.trim(); guardarDB(); toast('Guardado'); }
 function guardarVisual(){
   const p=P(); p.nome=$('set-nome').value; p.handle=$('set-handle').value;
-  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,hl:$('set-hl').value,cap:$('set-cap').value,light:$('set-light').value,cta:$('set-cta').value,font:$('set-font').value});
+  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,hl:$('set-hl').value,cap:$('set-cap').value,light:$('set-light').value,cta:$('set-cta').value,font:$('set-font').value,usarFotos:$('set-usarfotos').checked});
   guardarDB(); aplicarPerfil(); toast('Identidade guardada');
 }
 function carregarLogo(inp){

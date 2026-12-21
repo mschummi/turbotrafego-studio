@@ -251,8 +251,12 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
       <div class="grid3">
         <div id="cr-n-wrap"><label>Número de slides</label><select id="cr-n"><option>5</option><option selected>6</option><option>7</option><option>8</option></select></div>
         <div><label>Estrutura</label><select id="cr-est"><option>Gancho, problema, solução, CTA</option><option>Passo a passo</option><option>Mito e verdade</option><option>Caso real (genérico, sem nomes)</option></select></div>
+        <div><label>Fundos</label><select id="cr-fundos" onchange="setFundos(this.value)"><option value="mistura">Misturar as minhas fotos com imagens geradas</option><option value="fotos">Só as minhas fotos</option><option value="ia">Só imagens geradas</option></select></div>
         <div><label>Estilo</label><select id="cr-estilo" onchange="renderTodosSlides()"><option value="marca">Estilo do feed deste perfil</option><option value="claro">Claro (fundo cinza claro)</option></select></div>
       </div>
+      <details style="margin-top:12px"><summary>As minhas fotos <span class="muted small" id="cr-fotos-n"></span></summary>
+        <div class="row" style="margin-top:8px"><label class="btn2" style="cursor:pointer">Adicionar várias fotos<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(this)"></label></div>
+        <div class="fotos-grid row" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div></details>
       <div class="row" style="margin-top:12px">
         <button class="btn" id="btn-cr" onclick="gerarCarrossel()">Criar</button>
         <button class="btn2" onclick="novoCarrosselVazio()">Começar vazio</button>
@@ -378,10 +382,10 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
         <div class="item small" id="id-resumo" style="white-space:pre-wrap;margin-top:8px"></div>
         <p class="muted small">Antes de criar, o Studio volta a ler o feed da página escolhida se a última análise tiver mais de 7 dias, e segue o que ler.</p>
         <label>As minhas fotos (para os fundos dos criativos)</label>
-        <p class="muted small">Sobe fotos tuas, de eventos, treino ou retratos. Quando há fotos aqui, o Studio usa-as nos fundos em vez de imagens geradas, porque o gerador não desenha a tua cara.</p>
+        <p class="muted small">Sobe fotos tuas, de eventos, treino ou retratos. Podes carregar várias de uma vez e eliminar cada uma no x. Em Criar, escolhes se os fundos são só fotos tuas, só imagens geradas ou uma mistura dos dois no mesmo carrossel. O gerador não desenha a tua cara.</p>
         <div class="row"><label class="btn2" style="cursor:pointer">Adicionar fotos<input type="file" accept="image/*" multiple hidden onchange="adicionarFotos(this)"></label>
-          <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="set-usarfotos" onchange="guardarVisual()" style="width:auto"> Usar as minhas fotos nos criativos</label></div>
-        <div id="fotos-grid" class="row" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+          </div>
+        <div class="fotos-grid row" style="flex-wrap:wrap;gap:8px;margin-top:8px"></div>
         <label>CTA padrão</label><input id="set-cta" onchange="guardarVisual()">
         <label>Logótipo (PNG ou JPG)</label>
         <div class="row"><input type="file" accept="image/*" onchange="carregarLogo(this)" style="flex:1"><button class="btn3 danger" onclick="removerLogo()">Remover</button></div>
@@ -577,6 +581,7 @@ function aplicarPerfil(){
   m.innerHTML = p.visual.logo ? `<img src="${p.visual.logo}" alt="">` : esc((p.nome||'T')[0]);
   $('foot-info').textContent = `${p.handle} · ${p.posts.length} posts · ${p.ideias.length} ideias`;
   $('radar-temas').value = (p.temas||[]).join('\n');
+  renderFotos();
   $('keybar').classList.toggle('on',!getKey().startsWith('sk-ant-'));
 }
 
@@ -948,7 +953,7 @@ function guardarCarrosselComoIdeia(){ CR.legenda=$('cr-legenda').value; addIdeia
 // ════════════════════════════════════════════════════════════
 const IMG_SUFIXO=', photorealistic, dark moody cinematic lighting, shallow depth of field, no text, no letters, no numbers, no logos, no watermark, empty dark space in the lower third';
 function fotosPerfil(){ const p=P(); p.fotos=p.fotos||[]; return p.fotos; }
-function usarFotos(){ const v=P().visual; return fotosPerfil().length>0 && v.usarFotos!==false; }
+function usarFotos(i){ if(!fotosPerfil().length) return false; const m=modoFundos(); if(m==='ia') return false; if(m==='fotos') return true; return (i||0)%2===0; }
 function reduzirFoto(file){ return new Promise((ok,ko)=>{ const u=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ const m=1600, k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u);
   const t=document.createElement('canvas'); const kt=200/Math.max(c.width,c.height); t.width=Math.round(c.width*kt); t.height=Math.round(c.height*kt); t.getContext('2d').drawImage(c,0,0,t.width,t.height); ok({full:c.toDataURL('image/jpeg',0.88),thumb:t.toDataURL('image/jpeg',0.6)}); }; im.onerror=()=>ko(new Error('Imagem inválida')); im.src=u; }); }
 async function adicionarFotos(inp){
@@ -957,8 +962,11 @@ async function adicionarFotos(inp){
   inp.value=''; guardarDB(); renderFotos(); toast(n+' foto(s) adicionada(s)');
 }
 async function removerFoto(id){ await idbDel('foto:'+DB.ativo+':'+id); const a=fotosPerfil(); const i=a.findIndex(x=>x.id===id); if(i>=0) a.splice(i,1); guardarDB(); renderFotos(); }
-function renderFotos(){ const g=$('fotos-grid'); if(!g) return; const u=$('set-usarfotos'); if(u) u.checked=P().visual.usarFotos!==false;
-  g.innerHTML=fotosPerfil().map(f=>`<div style="position:relative"><img src="${f.thumb}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;display:block"><button class="btn3 danger" style="position:absolute;top:2px;right:2px;padding:0 6px" onclick="removerFoto('${f.id}')">x</button></div>`).join('')||'<span class="muted small">Ainda sem fotos.</span>'; }
+function renderFotos(){ const html=fotosPerfil().map(f=>`<div style="position:relative"><img src="${f.thumb}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;display:block"><button class="btn3 danger" title="Eliminar foto" style="position:absolute;top:2px;right:2px;padding:0 6px" onclick="removerFoto('${f.id}')">x</button></div>`).join('')||'<span class="muted small">Ainda sem fotos.</span>';
+  document.querySelectorAll('.fotos-grid').forEach(g=>g.innerHTML=html);
+  const n=$('cr-fotos-n'); if(n) n.textContent='('+fotosPerfil().length+')'; const f=$('cr-fundos'); if(f) f.value=modoFundos(); }
+function modoFundos(){ return P().visual.fundos||'mistura'; }
+function setFundos(v){ P().visual.fundos=v; guardarDB(); toast('Fundos: '+({mistura:'mistura de fotos e geradas',fotos:'só as minhas fotos',ia:'só geradas'}[v])); }
 let _fotoIdx=0;
 async function fotoParaSlide(i){
   const a=fotosPerfil(); if(!a.length) return false;
@@ -975,7 +983,7 @@ async function idbDel(k){ const d=await idb(); return new Promise((ok)=>{ const 
 
 async function gerarImagemSlide(i,silencioso){
   const s=CR&&CR.slides[i]; if(!s) return 'erro';
-  if(usarFotos() && !s.forcarIA){ if(await fotoParaSlide(i)) return 'ok'; }
+  if(usarFotos(i) && !s.forcarIA){ if(await fotoParaSlide(i)) return 'ok'; }
   if(!s.prompt){ if(!silencioso) toast('Este slide não tem prompt de imagem'); return 'sem-prompt'; }
   if(!canvaURL()){ setErr('cr-err','Falta o endereço do Worker em Definições.'); return 'fatal'; }
   const btn=$('gi-'+i); if(btn){ btn.disabled=true; btn.textContent='A gerar...'; }
@@ -1548,7 +1556,7 @@ function guardarKey(){ const k=$('set-key').value.trim(); if(k&&!k.startsWith('s
 function guardarCfg(){ DB.cfg.model=$('set-model').value.trim()||'claude-sonnet-4-6'; DB.cfg.proxy=$('set-proxy').value.trim(); guardarDB(); toast('Guardado'); }
 function guardarVisual(){
   const p=P(); p.nome=$('set-nome').value; p.handle=$('set-handle').value;
-  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,hl:$('set-hl').value,cap:$('set-cap').value,light:$('set-light').value,cta:$('set-cta').value,font:$('set-font').value,usarFotos:$('set-usarfotos').checked});
+  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,hl:$('set-hl').value,cap:$('set-cap').value,light:$('set-light').value,cta:$('set-cta').value,font:$('set-font').value});
   guardarDB(); aplicarPerfil(); toast('Identidade guardada');
 }
 function carregarLogo(inp){

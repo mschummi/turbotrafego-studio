@@ -958,13 +958,31 @@ function guardarCarrosselComoIdeia(){ CR.legenda=$('cr-legenda').value; addIdeia
 const IMG_SUFIXO=', photorealistic, dark moody cinematic lighting, shallow depth of field, no text, no letters, no numbers, no logos, no watermark, empty dark space in the lower third';
 function fotosPerfil(){ const p=P(); p.fotos=p.fotos||[]; return p.fotos; }
 function usarFotos(i){ if(!fotosPerfil().length) return false; const m=modoFundos(); if(m==='ia') return false; if(m==='fotos') return true; return (i||0)%2===0; }
-function reduzirFoto(file){ return new Promise((ok,ko)=>{ const u=URL.createObjectURL(file), im=new Image(); im.onload=()=>{ const m=1600, k=Math.min(1,m/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u);
-  const t=document.createElement('canvas'); const kt=200/Math.max(c.width,c.height); t.width=Math.round(c.width*kt); t.height=Math.round(c.height*kt); t.getContext('2d').drawImage(c,0,0,t.width,t.height); ok({full:c.toDataURL('image/jpeg',0.88),thumb:t.toDataURL('image/jpeg',0.6)}); }; im.onerror=()=>ko(new Error('Imagem inválida')); im.src=u; }); }
-async function adicionarFotos(inp){ const fs=[...inp.files]; await adicionarFicheiros(fs); inp.value=''; }
+async function paraBitmap(file){
+  let blob=file; const nome=(file.name||'').toLowerCase();
+  if(/image\/hei[cf]/.test(file.type)||/\.hei[cf]$/.test(nome)){
+    if(!window.heic2any){ await new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'; sc.onload=ok; sc.onerror=()=>ko(new Error('Não consegui carregar o conversor de fotos HEIC')); document.head.appendChild(sc); }); }
+    const r=await window.heic2any({blob:file,toType:'image/jpeg',quality:0.9}); blob=Array.isArray(r)?r[0]:r;
+  }
+  if(window.createImageBitmap){ try{ return await createImageBitmap(blob,{imageOrientation:'from-image'}); }catch(e){} }
+  return await new Promise((ok,ko)=>{ const u=URL.createObjectURL(blob), im=new Image(); im.onload=()=>{ URL.revokeObjectURL(u); ok(im); }; im.onerror=()=>ko(new Error('formato não suportado pelo browser')); im.src=u; });
+}
+async function reduzirFoto(file){
+  const im=await paraBitmap(file); const w=im.width||im.naturalWidth, h=im.height||im.naturalHeight; if(!w||!h) throw new Error('imagem vazia');
+  const k=Math.min(1,1600/Math.max(w,h)); const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k)); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const t=document.createElement('canvas'); const kt=160/Math.max(c.width,c.height); t.width=Math.max(1,Math.round(c.width*kt)); t.height=Math.max(1,Math.round(c.height*kt)); t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  if(im.close) try{ im.close(); }catch(e){}
+  return {full:c.toDataURL('image/jpeg',0.88),thumb:t.toDataURL('image/jpeg',0.55)};
+}
+async function adicionarFotos(inp){ const fs=[...inp.files]; inp.value=''; await adicionarFicheiros(fs); }
 async function adicionarFicheiros(fs){
-  fs=fs.filter(f=>/^image\//.test(f.type)); if(!fs.length) return; let n=0;
-  for(const f of fs){ try{ const r=await reduzirFoto(f); const id=uid(); await idbSet('foto:'+DB.ativo+':'+id,r.full); fotosPerfil().push({id,thumb:r.thumb}); n++; }catch(e){} }
-  guardarDB(); renderFotos(); toast(n+' foto(s) adicionada(s)');
+  fs=fs.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|avif|hei[cf])$/i.test(f.name||'')); if(!fs.length){ toast('Nenhuma imagem reconhecida nos ficheiros escolhidos'); return; }
+  let n=0; const falhas=[];
+  for(let i=0;i<fs.length;i++){ const f=fs[i]; toast('A carregar '+(i+1)+' de '+fs.length+'...');
+    try{ const r=await reduzirFoto(f); const id=uid(); await idbSet('foto:'+DB.ativo+':'+id,r.full); fotosPerfil().push({id,thumb:r.thumb}); n++; renderFotos(); }
+    catch(e){ falhas.push((f.name||'foto')+': '+(e&&e.message||'erro')); } }
+  guardarDB(); renderFotos();
+  if(falhas.length){ alert(n+' foto(s) adicionada(s). '+falhas.length+' falharam:\n\n'+falhas.join('\n')); } else toast(n+' foto(s) adicionada(s)');
 }
 function largarFotos(e){ e.preventDefault(); adicionarFicheiros([...(e.dataTransfer&&e.dataTransfer.files||[])]); }
 async function removerTodasFotos(){ const a=fotosPerfil(); if(!a.length) return; if(!confirm('Eliminar as '+a.length+' fotos deste perfil?')) return; for(const f of a.slice()) await idbDel('foto:'+DB.ativo+':'+f.id); a.length=0; guardarDB(); renderFotos(); toast('Fotos eliminadas'); }

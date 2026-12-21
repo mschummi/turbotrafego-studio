@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Chau+Philomene+One&family=DM+Sans:wght@400;500;700&family=Montserrat:wght@800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <style>
 :root{
   --bg:#111111; --black:#1A1A1A; --s1:#202020; --s2:#2A2A2A; --s3:#343434;
@@ -159,6 +160,7 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
   <button class="nav-b" data-v="ideias" onclick="go('ideias')">Ideias</button>
   <button class="nav-b" data-v="calendario" onclick="go('calendario')">Calendário</button>
   <button class="nav-b" data-v="posts" onclick="go('posts')">Os meus posts</button>
+  <button class="nav-b" data-v="criativos" onclick="go('criativos')">Criativos feitos</button>
   <button class="nav-b" data-v="publicacoes" onclick="go('publicacoes')">Publicações agendadas</button>
   <div class="nav-h">Conta</div>
   <button class="nav-b" data-v="definicoes" onclick="go('definicoes')">Definições e backup</button>
@@ -259,7 +261,9 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
     <div id="cr-out" style="display:none">
       <div class="card">
         <div class="row">
-          <button class="btn" onclick="exportPNGs()">Descarregar PNG (1080x1440)</button>
+          <button class="btn" id="btn-gi-todas" onclick="gerarImagensTodas()">Gerar todas as imagens</button>
+          <button class="btn" onclick="exportPNGs()">Descarregar PNG</button>
+          <button class="btn2" onclick="guardarCriativo()">Guardar nos criativos</button>
           <button class="btn" id="btn-canva" onclick="criarNoCanva()">Criar no Canva (editável)</button>
           <button class="btn2" onclick="baixarPPTX()">PPTX editável</button>
           <button class="btn2" onclick="exportPDF()">PDF</button>
@@ -327,6 +331,11 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
     <div class="vh"><div><h2>Publicações <em>agendadas</em></h2><p>O que aprovaste para o Instagram e o Facebook. O Worker publica à hora marcada, mesmo com o Studio fechado.</p></div>
       <button class="btn2" onclick="renderPublicacoes()">Atualizar</button></div>
     <div id="pub-list"></div>
+  </section>
+
+  <section class="view" id="v-criativos">
+    <div class="vh"><div><h2>Criativos <em>feitos</em></h2><p>Tudo o que criaste neste perfil, com as imagens. Descarrega e sobe à mão na plataforma quando quiseres.</p></div></div>
+    <div id="crt-list"></div>
   </section>
 
   <!-- DEFINICOES -->
@@ -540,7 +549,7 @@ function go(v){
   VIEW=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   document.querySelectorAll('.nav-b[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:()=>{renderDef();renderMeta();},publicacoes:renderPublicacoes};
+  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:()=>{renderDef();renderMeta();},publicacoes:renderPublicacoes,criativos:renderCriativos};
   if(r[v]) r[v]();
   window.scrollTo(0,0);
   if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
@@ -756,6 +765,8 @@ async function gerarCarrossel(){
       CR={id:uid(),formato:FMT,titulo:j.titulo||tema,slides:(j.slides||[]).slice(0,n).map(x=>({titulo:x.titulo||'',texto:x.texto||'',prompt:x.prompt_imagem||'',img:''})),legenda:(j.legenda||'')+tags};
     }
     mostrarCarrossel();
+    await guardarCriativo(true);
+    await gerarImagensTodas(true);
   }catch(e){ setErr('cr-err',e.message); }
   setLoad('cr-load',false); $('btn-cr').disabled=false;
 }
@@ -787,11 +798,12 @@ function mostrarCarrossel(){
       <canvas id="cv-${i}" width="${W}" height="${H}"></canvas>
       ${s.tempo?`<div class="small muted" style="margin-top:6px">${esc(s.tempo)}${s.fala?': '+esc(s.fala):''}</div>`:''}<input value="${esc(s.titulo)}" oninput="CR.slides[${i}].titulo=this.value;renderSlide(${i})" placeholder="Título">
       <textarea rows="3" oninput="CR.slides[${i}].texto=this.value;renderSlide(${i})" placeholder="Texto">${esc(s.texto)}</textarea>
-      <details><summary>Imagem de fundo (Higgsfield)</summary>
-        <div class="small muted" style="margin:6px 0">${esc(s.prompt)||'Sem prompt.'}</div>
-        <div class="row"><button class="btn3" onclick="copiar(CR.slides[${i}].prompt)">Copiar prompt</button>
+      <div class="row" style="margin-top:6px"><button class="btn" id="gi-${i}" onclick="gerarImagemSlide(${i})">Gerar imagem</button>
         <label class="btn3" style="margin:0;display:inline">Carregar imagem<input type="file" accept="image/*" style="display:none" onchange="carregarImgSlide(${i},this)"></label>
         <button class="btn3 danger" onclick="CR.slides[${i}].img='';renderSlide(${i})">Tirar</button></div>
+      <details><summary>Prompt da imagem</summary>
+        <div class="small muted" style="margin:6px 0">${esc(s.prompt)||'Sem prompt.'}</div>
+        <div class="row"><button class="btn3" onclick="copiar(CR.slides[${i}].prompt)">Copiar prompt</button></div>
       </details>
       <div class="row" style="margin-top:6px"><button class="btn3" onclick="baixarSlide(${i})">PNG deste slide</button></div>
     </div>`).join('');
@@ -915,6 +927,136 @@ async function exportPDF(){
 function csvCel(s){ return '"'+String(s||'').replace(/"/g,'""')+'"'; }
 function copiarCSVCanva(){ copiar('titulo,texto,slide\n'+CR.slides.map((s,i)=>[csvCel(s.titulo),csvCel(s.texto),i+1].join(',')).join('\n')); }
 function guardarCarrosselComoIdeia(){ CR.legenda=$('cr-legenda').value; addIdeia({titulo:CR.titulo,notas:CR.slides.map((s,i)=>`Slide ${i+1}: ${s.titulo}\n${s.texto}`).join('\n\n')+'\n\nLegenda:\n'+CR.legenda,origem:'carrossel',tipo:'Carrossel'}); toast('Guardado nas ideias'); }
+
+
+// ════════════════════════════════════════════════════════════
+// IMAGENS GERADAS E CRIATIVOS FEITOS
+// ════════════════════════════════════════════════════════════
+const IMG_SUFIXO=', photorealistic, dark moody cinematic lighting, shallow depth of field, no text, no letters, no numbers, no logos, no watermark, empty dark space in the lower third';
+let _idb;
+function idb(){ return _idb||(_idb=new Promise((ok,ko)=>{ const r=indexedDB.open('tt_studio_img',1); r.onupgradeneeded=()=>r.result.createObjectStore('i'); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error); })); }
+async function idbSet(k,v){ const d=await idb(); return new Promise((ok,ko)=>{ const t=d.transaction('i','readwrite'); t.objectStore('i').put(v,k); t.oncomplete=()=>ok(); t.onerror=()=>ko(t.error); }); }
+async function idbGet(k){ const d=await idb(); return new Promise((ok,ko)=>{ const q=d.transaction('i').objectStore('i').get(k); q.onsuccess=()=>ok(q.result); q.onerror=()=>ko(q.error); }); }
+async function idbDel(k){ const d=await idb(); return new Promise((ok)=>{ const t=d.transaction('i','readwrite'); t.objectStore('i').delete(k); t.oncomplete=()=>ok(); t.onerror=()=>ok(); }); }
+
+async function gerarImagemSlide(i,silencioso){
+  const s=CR&&CR.slides[i]; if(!s) return 'erro';
+  if(!s.prompt){ if(!silencioso) toast('Este slide não tem prompt de imagem'); return 'sem-prompt'; }
+  if(!canvaURL()){ setErr('cr-err','Falta o endereço do Worker em Definições.'); return 'fatal'; }
+  const btn=$('gi-'+i); if(btn){ btn.disabled=true; btn.textContent='A gerar...'; }
+  let res='ok';
+  try{
+    const r=await fetch(`${canvaURL()}/ai/image`,{method:'POST',headers:{'Content-Type':'application/json','X-Sid':canvaSid()},body:JSON.stringify({prompt:s.prompt+IMG_SUFIXO})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.image){ const e=new Error(d.error||('Falha ao gerar a imagem ('+r.status+')')); e.fatal=(r.status===501||r.status===401); throw e; }
+    s.img='data:image/jpeg;base64,'+d.image; await renderSlide(i);
+  }catch(e){ setErr('cr-err',e.message); res=e.fatal?'fatal':'erro'; }
+  if(btn){ btn.disabled=false; btn.textContent='Gerar imagem'; }
+  return res;
+}
+async function gerarImagensTodas(auto){
+  if(!CR) return;
+  const b=$('btn-gi-todas'); if(b){ b.disabled=true; b.textContent='A gerar imagens...'; }
+  const ld=$('cr-load'); const ant=ld?ld.textContent:''; if(ld&&auto) ld.textContent='A gerar as imagens';
+  setErr('cr-err','');
+  let feitas=0;
+  for(let i=0;i<CR.slides.length;i++){
+    if(CR.slides[i].img) continue;
+    const r=await gerarImagemSlide(i,true);
+    if(r==='ok') feitas++; else if(r==='fatal') break;
+  }
+  if(ld&&auto) ld.textContent=ant;
+  if(b){ b.disabled=false; b.textContent='Gerar todas as imagens'; }
+  if(feitas){ await guardarCriativo(true); toast(feitas+' imagem(ns) gerada(s)'); }
+}
+async function miniatura(){
+  const cv=$('cv-0'); if(!cv) return '';
+  const c=document.createElement('canvas'); c.width=240; c.height=Math.round(240*cv.height/cv.width); c.getContext('2d').drawImage(cv,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',0.6);
+}
+async function guardarCriativo(sil){
+  if(!CR) return;
+  const lg=$('cr-legenda'); if(lg) CR.legenda=lg.value;
+  const p=P(); p.criativos=p.criativos||[];
+  const rec=p.criativos.find(x=>x.id===CR.id);
+  const meta={id:CR.id,formato:CR.formato||FMT,titulo:CR.titulo,legenda:CR.legenda||'',roteiro:CR.roteiro||'',estilo:$('cr-estilo').value,criado:rec?rec.criado:Date.now(),atualizado:Date.now(),thumb:await miniatura(),slides:CR.slides.map(s=>({titulo:s.titulo,texto:s.texto,prompt:s.prompt||'',tempo:s.tempo||'',fala:s.fala||''}))};
+  if(rec) Object.assign(rec,meta); else p.criativos.unshift(meta);
+  try{ for(let i=0;i<CR.slides.length;i++){ if(CR.slides[i].img) await idbSet(CR.id+':'+i,CR.slides[i].img); else await idbDel(CR.id+':'+i); } }catch(e){ if(!sil) toast('Não consegui guardar as imagens neste browser'); }
+  guardarDB(); if(!sil) toast('Guardado em Criativos feitos');
+}
+function rotuloFormato(c){ return c.formato==='reel'?'Reel':(c.formato==='carrossel'||c.formato==='carrossel45')?`Carrossel, ${c.slides.length} slides`:'Estático'; }
+function renderCriativos(){
+  const l=P().criativos||[];
+  $('crt-list').innerHTML = l.length ? l.map(c=>`<div class="item" style="display:flex;gap:14px;align-items:flex-start">
+    ${c.thumb?`<img src="${c.thumb}" style="width:90px;border-radius:8px;flex:none" alt="">`:''}
+    <div style="flex:1;min-width:0"><span class="tag">${esc(rotuloFormato(c))}</span> <span class="muted small">${new Date(c.atualizado||c.criado).toLocaleDateString('pt-PT')}</span>
+    <h4>${esc(String(c.titulo||'').replace(/\*/g,''))}</h4>
+    <div class="row"><button class="btn" onclick="baixarZipCriativo('${c.id}')">Descarregar ${c.formato==='reel'?'ZIP (imagens, roteiro, legenda)':c.slides.length>1?'ZIP (slides e legenda)':'imagem e legenda'}</button>
+    ${c.formato==='reel'?`<button class="btn2" onclick="baixarVideoReel('${c.id}')">Vídeo do Reel</button>`:''}
+    <button class="btn2" onclick="abrirCriativo('${c.id}')">Abrir e editar</button>
+    <button class="btn3 danger" onclick="apagarCriativo('${c.id}')">Apagar</button></div></div></div>`).join('')
+    : '<div class="card"><p class="muted">Ainda não há criativos neste perfil. Quando criares um, fica aqui automaticamente.</p></div>';
+}
+async function criativoCompleto(id){
+  const m=(P().criativos||[]).find(x=>x.id===id); if(!m) return null;
+  const f=FORMATOS[m.formato]||FORMATOS.carrossel; const slides=[];
+  for(let i=0;i<m.slides.length;i++){ let img=''; try{ img=await idbGet(id+':'+i)||''; }catch(e){} slides.push(Object.assign({},m.slides[i],{img})); }
+  return Object.assign({},m,{slides,w:f.w,h:f.h});
+}
+async function abrirCriativo(id){
+  const c=await criativoCompleto(id); if(!c) return;
+  go('carrosseis'); CR={id:c.id,formato:c.formato,titulo:c.titulo,legenda:c.legenda,roteiro:c.roteiro,slides:c.slides};
+  $('cr-estilo').value=c.estilo||'marca'; mostrarCarrossel();
+}
+async function apagarCriativo(id){
+  if(!confirm('Apagar este criativo?')) return;
+  const p=P(), m=(p.criativos||[]).find(x=>x.id===id);
+  if(m) for(let i=0;i<m.slides.length;i++) await idbDel(id+':'+i);
+  p.criativos=(p.criativos||[]).filter(x=>x.id!==id); guardarDB(); renderCriativos();
+}
+async function comCriativo(cr,fn){
+  const oc=CR,ow=W,oh=H,oe=$('cr-estilo').value;
+  CR=cr; W=cr.w; H=cr.h; $('cr-estilo').value=cr.estilo||'marca';
+  try{ return await fn(); } finally{ CR=oc; W=ow; H=oh; $('cr-estilo').value=oe; }
+}
+async function renderBlobsCriativo(cr){
+  return comCriativo(cr,async()=>{
+    const out=[]; const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d');
+    for(let i=0;i<cr.slides.length;i++){ await desenharSlide(ctx,i); out.push(await canvasBlob(cv)); }
+    return out;
+  });
+}
+function srtDe(cr){
+  let t=0; return cr.slides.slice(1).filter(x=>x.fala||x.titulo).map((x,i)=>{ const m=String(x.tempo||'').match(/(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/); let a=t,b=t+4; if(m){ a=parseFloat(m[1].replace(',','.')); b=parseFloat(m[2].replace(',','.')); } t=b; return `${i+1}\n${srtTempo(a)} --> ${srtTempo(b)}\n${String(x.fala||x.titulo).replace(/\*/g,'')}\n`; }).join('\n');
+}
+async function baixarZipCriativo(id){
+  if(!window.JSZip){ toast('A biblioteca ZIP ainda não carregou. Tenta daqui a uns segundos.'); return; }
+  const cr=await criativoCompleto(id); if(!cr) return; toast('A preparar os ficheiros');
+  const blobs=await renderBlobsCriativo(cr); const base=slug(cr.titulo), reel=cr.formato==='reel';
+  if(blobs.length===1&&!reel){ baixar(`${base}.png`,blobs[0]); setTimeout(()=>baixar(`${base}_legenda.txt`,new Blob([cr.legenda||''],{type:'text/plain'})),400); return; }
+  const z=new JSZip();
+  blobs.forEach((b,i)=>z.file(`${base}_${reel?(i===0?'capa':'texto_'+i):'slide_'+String(i+1).padStart(2,'0')}.png`,b));
+  z.file('legenda.txt',cr.legenda||'');
+  if(reel){ z.file('roteiro.txt',cr.roteiro||''); z.file(`${base}.srt`,srtDe(cr)); }
+  baixar(`${base}.zip`,await z.generateAsync({type:'blob'}));
+}
+async function baixarVideoReel(id){
+  const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+  if(!mime){ toast('Este browser não grava vídeo. Usa o ZIP e monta no CapCut ou no Canva.'); return; }
+  const cr=await criativoCompleto(id); if(!cr) return;
+  const blobs=await renderBlobsCriativo(cr); const frames=[]; for(const b of blobs) frames.push(await createImageBitmap(b));
+  const durs=cr.slides.map((s,i)=>{ if(i===0) return 2.5; const m=String(s.tempo||'').match(/(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/); return m?Math.max(1.5,parseFloat(m[2].replace(',','.'))-parseFloat(m[1].replace(',','.'))):4; });
+  toast('A gravar o vídeo, cerca de '+Math.round(durs.reduce((a,b)=>a+b,0))+' s. Não mudes de separador.');
+  const cv=document.createElement('canvas'); cv.width=cr.w; cv.height=cr.h; const ctx=cv.getContext('2d');
+  ctx.drawImage(frames[0],0,0);
+  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mime,videoBitsPerSecond:6000000}); const parts=[];
+  rec.ondataavailable=e=>{ if(e.data.size) parts.push(e.data); };
+  const fim=new Promise(r=>rec.onstop=r); rec.start(250);
+  for(let i=0;i<frames.length;i++){ const ate=performance.now()+durs[i]*1000; while(performance.now()<ate){ ctx.drawImage(frames[i],0,0); await new Promise(r=>setTimeout(r,80)); } }
+  rec.stop(); await fim;
+  const mp4=mime.includes('mp4'); baixar(`${slug(cr.titulo)}.${mp4?'mp4':'webm'}`,new Blob(parts,{type:mp4?'video/mp4':'video/webm'}));
+  toast(mp4?'Vídeo pronto (sem áudio, junta a música na app)':'Vídeo em WebM. O Instagram pede MP4, converte antes de subir.');
+}
 
 
 // ════════════════════════════════════════════════════════════

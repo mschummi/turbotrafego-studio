@@ -5,6 +5,7 @@
 //   KV:        CANVA_KV              (namespace ligado ao Worker)
 //   Meta:      META_APP_ID (variável), META_APP_SECRET (segredo)
 //   Instagram direto (sem Página): IG_APP_ID (variável), IG_APP_SECRET (segredo)
+//   Imagens:   binding Workers AI com o nome AI (gera os fundos dos criativos)
 //   Cron:      * * * * *  (publica os agendamentos)
 
 const AUTH_URL = 'https://www.canva.com/api/oauth/authorize';
@@ -264,6 +265,17 @@ async function metaRoutes(req, env, url, ctx) {
     cur.accounts = cur.accounts.filter(x => x.id !== acc.id).concat(acc);
     await env.CANVA_KV.put('igl:' + st.sid, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 90 });
     return Response.redirect(st.ret + '#meta-ok', 302);
+  }
+  if (url.pathname === '/ai/image' && req.method === 'POST') {
+    const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);
+    if (!env.AI) return json(env, { error: 'Falta ligar o Workers AI ao Worker: Settings, Bindings, Add, Workers AI, nome AI. Depois faz Deploy.' }, 501);
+    let pr = ''; try { pr = String((await req.json()).prompt || '').slice(0, 1500); } catch (e) {}
+    if (!pr) return json(env, { error: 'Falta o prompt' }, 400);
+    try {
+      const out = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt: pr, steps: 6 });
+      if (!out || !out.image) return json(env, { error: 'O gerador não devolveu imagem' }, 502);
+      return json(env, { image: out.image });
+    } catch (e) { return json(env, { error: 'Gerador de imagens: ' + String(e.message || e).slice(0, 200) }, 502); }
   }
   if (url.pathname === '/ig/media') {
     const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);

@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TurboTráfego Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Chau+Philomene+One&family=DM+Sans:wght@400;500;700&family=Montserrat:wght@800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js" defer></script>
+<style>
+:root{
+  --bg:#111111; --black:#1A1A1A; --s1:#202020; --s2:#2A2A2A; --s3:#343434;
+  --gold:#B8860B; --gold2:#D4A017; --goldp:rgba(184,134,11,.14); --line:rgba(184,134,11,.28);
+  --text:#F5F5F5; --muted:#A39B8B; --muted2:#6E675F; --ok:#2FA27E; --err:#D0573A;
+  --r:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:14px;line-height:1.5}
+h1,h2,h3,.display{font-family:'Chau Philomene One','DM Sans',sans-serif;font-weight:400;letter-spacing:.01em}
+button{font:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--text);background:var(--s1);border:1px solid var(--s3);border-radius:var(--r);padding:9px 11px;width:100%}
+textarea{resize:vertical;min-height:80px}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--gold)}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+a{color:var(--gold2)}
+
+#app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--black);border-right:1px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.brand .mark{width:38px;height:38px;border-radius:var(--r);background:var(--gold);color:var(--black);display:flex;align-items:center;justify-content:center;font-family:'Chau Philomene One';font-size:18px;overflow:hidden;flex-shrink:0}
+.brand .mark img{width:100%;height:100%;object-fit:cover}
+.brand h1{font-size:17px;color:var(--gold2);line-height:1.1}
+.brand small{display:block;font-size:11px;color:var(--muted)}
+.perfil-sw{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:12px}
+.perfil-sw button{background:transparent;border:0;color:var(--muted);padding:8px 4px;font-size:12px}
+.perfil-sw button.on{background:var(--gold);color:var(--black);font-weight:700}
+.nav-h{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--gold);margin:14px 6px 4px}
+.nav-b{background:transparent;border:0;color:var(--text);text-align:left;padding:8px 10px;border-radius:var(--r);width:100%;font-size:14px;opacity:.82}
+.nav-b:hover{background:var(--s1);opacity:1}
+.nav-b.on{background:var(--goldp);color:var(--gold2);opacity:1;font-weight:500}
+.aside-foot{margin-top:auto;padding-top:14px;font-size:11px;color:var(--muted2)}
+
+main{padding:26px 34px 60px;max-width:1180px;width:100%}
+.view{display:none}.view.on{display:block}
+.vh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.vh h2{font-size:30px;line-height:1}
+.vh h2 em{font-style:normal;color:var(--gold2)}
+.vh p{color:var(--muted);margin-top:6px;max-width:640px}
+.card{background:var(--black);border:1px solid var(--s3);border-radius:10px;padding:18px;margin-bottom:14px}
+.card h3{font-size:18px;margin-bottom:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--gold);color:var(--black);border:0;border-radius:var(--r);padding:9px 16px;font-weight:700}
+.btn:hover{background:var(--gold2)}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn2{background:transparent;color:var(--text);border:1px solid var(--s3);border-radius:var(--r);padding:8px 14px}
+.btn2:hover{border-color:var(--gold);color:var(--gold2)}
+.btn3{background:transparent;border:0;color:var(--gold2);padding:4px 6px;font-size:13px}
+.btn3:hover{text-decoration:underline}
+.danger{color:var(--err)}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:3px;color:var(--gold2);background:var(--goldp)}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.sep{height:1px;background:var(--s3);margin:14px 0}
+.loading{color:var(--muted);font-size:13px;padding:10px 0;display:none}
+.loading.on{display:block}
+.loading::after{content:'';display:inline-block;width:10px;height:10px;border:2px solid var(--gold);border-right-color:transparent;border-radius:50%;margin-left:8px;animation:sp 0.8s linear infinite;vertical-align:-1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{color:var(--err);font-size:13px;margin-top:8px}
+.out{white-space:pre-wrap}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--gold);color:var(--black);padding:10px 16px;border-radius:var(--r);font-weight:700;opacity:0;transition:.25s;pointer-events:none;z-index:99}
+.toast.on{opacity:1}
+.keybar{display:none;background:#2a1b12;border:1px solid var(--err);border-radius:var(--r);padding:12px 14px;margin-bottom:16px}
+.keybar.on{display:block}
+
+/* cérebro */
+#constel{width:100%;height:380px;display:block;background:radial-gradient(ellipse at center,#221a0c 0%,#111 70%);border-radius:10px;border:1px solid var(--s3);cursor:pointer}
+.cat-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.cat{background:var(--s1);border:1px solid var(--s3);border-radius:8px;padding:12px;cursor:pointer}
+.cat:hover{border-color:var(--gold)}
+.cat b{display:block;font-size:14px}
+.cat .bar{height:3px;background:var(--s3);margin-top:8px;border-radius:2px;overflow:hidden}
+.cat .bar i{display:block;height:100%;background:var(--gold)}
+.cat .muted{font-size:12px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* listas */
+.item{background:var(--s1);border:1px solid var(--s3);border-radius:8px;padding:14px;margin-bottom:10px}
+.item h4{font-size:15px;margin:6px 0 4px}
+.item .acts{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.radar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+
+/* roteiro */
+table.rt{width:100%;border-collapse:collapse;font-size:13px}
+table.rt th{text-align:left;color:var(--gold2);font-weight:500;border-bottom:1px solid var(--line);padding:6px 8px}
+table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
+.hook-box{border:1px solid var(--gold);background:var(--goldp);border-radius:8px;padding:12px 14px;margin:10px 0}
+.hook-box div{margin:2px 0}
+
+/* ganchos */
+.gv{background:var(--s1);border:1px solid var(--s3);border-radius:8px;padding:12px 14px;margin-bottom:8px}
+.gv.rec{border-color:var(--gold);background:var(--goldp)}
+.gv .t{font-size:16px;font-weight:700;margin:4px 0}
+
+/* carrossel */
+.slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:14px}
+.slide-ed{background:var(--s1);border:1px solid var(--s3);border-radius:8px;padding:10px}
+.slide-ed canvas{width:100%;height:auto;display:block;border-radius:4px;background:#000}
+.slide-ed textarea,.slide-ed input{font-size:12px;padding:6px 8px;margin-top:6px;min-height:0}
+.slide-ed details{margin-top:6px;font-size:12px}
+.slide-ed summary{color:var(--gold2);cursor:pointer}
+
+/* calendário */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal .dh{font-size:11px;color:var(--muted);text-transform:uppercase;text-align:center}
+.cal .d{background:var(--s1);border:1px solid var(--s3);border-radius:6px;min-height:92px;padding:6px;font-size:12px}
+.cal .d.out{opacity:.35}
+.cal .d.hoje{border-color:var(--gold)}
+.cal .d .n{color:var(--muted);font-size:11px}
+.cal .ev{background:var(--goldp);border-left:2px solid var(--gold);padding:2px 5px;margin-top:3px;font-size:11px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal .ev.done{opacity:.5;text-decoration:line-through}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.modal.on{display:flex}
+.modal .box{background:var(--black);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(640px,100%);max-height:90vh;overflow:auto}
+
+@media(max-width:860px){
+  #app{grid-template-columns:1fr}
+  aside{position:static;height:auto}
+  main{padding:18px}
+  .grid2,.grid3{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<aside>
+  <div class="brand">
+    <div class="mark" id="brand-mark">T</div>
+    <div><h1>TurboTráfego<br>Studio</h1><small>v2 · cérebro e agentes</small></div>
+  </div>
+  <div class="perfil-sw">
+    <button data-p="turbo" onclick="setPerfil('turbo')">TurboTráfego</button>
+    <button data-p="pessoal" onclick="setPerfil('pessoal')">Pessoal</button>
+  </div>
+  <button class="nav-b" data-v="hoje" onclick="go('hoje')">Hoje</button>
+  <div class="nav-h">Criar</div>
+  <button class="nav-b" data-v="radar" onclick="go('radar')">Agente radar</button>
+  <button class="nav-b" data-v="roteiros" onclick="go('roteiros')">Roteiros virais</button>
+  <button class="nav-b" data-v="ganchos" onclick="go('ganchos')">Mestre dos ganchos</button>
+  <button class="nav-b" data-v="carrosseis" onclick="go('carrosseis')">Criar post, carrossel ou Reel</button>
+  <button class="nav-b" onclick="window.open('../','_blank')">Anúncios Meta (Studio clássico)</button>
+  <div class="nav-h">Biblioteca</div>
+  <button class="nav-b" data-v="cerebro" onclick="go('cerebro')">O meu cérebro</button>
+  <button class="nav-b" data-v="ideias" onclick="go('ideias')">Ideias</button>
+  <button class="nav-b" data-v="calendario" onclick="go('calendario')">Calendário</button>
+  <button class="nav-b" data-v="posts" onclick="go('posts')">Os meus posts</button>
+  <div class="nav-h">Conta</div>
+  <button class="nav-b" data-v="definicoes" onclick="go('definicoes')">Definições e backup</button>
+  <div class="aside-foot" id="foot-info"></div>
+</aside>
+
+<main>
+  <div class="keybar" id="keybar">Falta a chave da API Anthropic. Vai a <a href="#" onclick="go('definicoes');return false">Definições</a> e cola-a lá. Fica guardada só neste browser.</div>
+
+  <!-- HOJE -->
+  <section class="view" id="v-hoje">
+    <div class="vh"><div><h2>Bom dia, <em id="hoje-nome">Miguel</em></h2><p id="hoje-sub"></p></div>
+      <button class="btn" onclick="go('radar')">Ver o que está a viralizar</button></div>
+    <div class="grid3">
+      <div class="card"><h3>Hoje e amanhã</h3><div id="hoje-agenda"></div></div>
+      <div class="card"><h3>Ideias por usar</h3><div id="hoje-ideias"></div></div>
+      <div class="card"><h3>O cérebro</h3><div id="hoje-cerebro"></div></div>
+    </div>
+  </section>
+
+  <!-- RADAR -->
+  <section class="view" id="v-radar">
+    <div class="vh"><div><h2>Agente <em>radar</em></h2><p>Procura o que está a viralizar sobre os teus temas, explica porque está a funcionar e dá-te o ângulo para fazeres a tua versão.</p></div></div>
+    <div class="card">
+      <label>Temas que este perfil acompanha (um por linha)</label>
+      <textarea id="radar-temas" rows="4" onchange="guardarTemas()"></textarea>
+      <div class="row" style="margin-top:10px">
+        <select id="radar-modo" style="width:auto"><option value="viral">Conteúdo viral</option><option value="noticias">Notícias</option><option value="ambos">Viral e notícias</option></select>
+        <button class="btn" id="btn-radar" onclick="correrRadar()">Procurar</button>
+        <span class="muted small" id="radar-ult"></span>
+        <button class="btn3 danger" onclick="limparRadar()" style="margin-left:auto">Limpar novidades</button>
+      </div>
+      <div class="loading" id="radar-load">A pesquisar na web</div>
+      <div class="err" id="radar-err"></div>
+    </div>
+    <div class="radar-grid" id="radar-list"></div>
+  </section>
+
+  <!-- ROTEIROS -->
+  <section class="view" id="v-roteiros">
+    <div class="vh"><div><h2>Roteiros <em>virais</em></h2><p>Do gancho ao CTA, com indicações de gravação e edição. Usa a tua voz e as tuas regras do cérebro.</p></div></div>
+    <div class="card">
+      <label>O que queres contar?</label>
+      <textarea id="rt-tema" rows="3" placeholder="Ex: como organizo uma semana de conteúdo num só dia"></textarea>
+      <div class="grid3">
+        <div><label>Duração</label><select id="rt-dur"><option value="18 a 22">18 a 22 s</option><option value="25 a 35">25 a 35 s</option><option value="45 a 60">45 a 60 s</option></select></div>
+        <div><label>Objetivo</label><select id="rt-obj"><option>Autoridade</option><option>Gerar leads (mensagem)</option><option>Bastidores</option><option>Lançamento com palavra-chave</option></select></div>
+        <div><label>Formato</label><select id="rt-fmt"><option>Falar para a câmara</option><option>Voz off com ecrã e b-roll</option><option>Misto</option></select></div>
+      </div>
+      <label>Contexto extra (opcional, ex: caso real, número, palavra-chave do CTA)</label>
+      <input id="rt-extra">
+      <div class="row" style="margin-top:12px"><button class="btn" id="btn-rt" onclick="gerarRoteiro()">Criar roteiro</button></div>
+      <div class="loading" id="rt-load">A escrever o roteiro</div><div class="err" id="rt-err"></div>
+    </div>
+    <div id="rt-out"></div>
+  </section>
+
+  <!-- GANCHOS -->
+  <section class="view" id="v-ganchos">
+    <div class="vh"><div><h2>Mestre dos <em>ganchos</em></h2><p>Cola um gancho fraco ou só a ideia. Diz-te porque está fraco, dá 5 versões e recomenda uma.</p></div></div>
+    <div class="card">
+      <div class="row">
+        <select id="g-modo" style="width:auto"><option>Primeira frase de Reel</option><option>Capa de carrossel</option><option>Primeira linha de post LinkedIn</option></select>
+      </div>
+      <label>Gancho ou ideia</label>
+      <textarea id="g-in" rows="2" placeholder="Ex: como criar conteúdo mais rápido"></textarea>
+      <div class="row" style="margin-top:12px"><button class="btn" id="btn-g" onclick="gerarGanchos()">Melhorar gancho</button></div>
+      <div class="loading" id="g-load">A trabalhar o gancho</div><div class="err" id="g-err"></div>
+    </div>
+    <div id="g-out"></div>
+  </section>
+
+  <!-- CARROSSEIS -->
+  <section class="view" id="v-carrosseis">
+    <div class="vh"><div><h2>Criar com a tua <em>identidade</em></h2><p>Post estático, carrossel ou Reel. O Claude escreve, o Studio desenha com o estilo do teu feed. Cada página traz o prompt para o Higgsfield e aceita a imagem gerada. Envias para o Canva já editável ou descarregas em PNG.</p></div></div>
+    <div class="card">
+      <label>Formato</label>
+      <div class="row" id="cr-fmts">
+        <button class="btn2" data-f="post" onclick="setFormato('post')">Post estático 3:4</button>
+        <button class="btn2" data-f="post45" onclick="setFormato('post45')">Post 4:5</button>
+        <button class="btn2" data-f="carrossel" onclick="setFormato('carrossel')">Carrossel</button>
+        <button class="btn2" data-f="reel" onclick="setFormato('reel')">Reel (capa e textos no ecrã)</button>
+      </div>
+      <label>Tema</label>
+      <textarea id="cr-tema" rows="2" placeholder="Ex: uma semana de conteúdo feita num só dia"></textarea>
+      <div class="grid3">
+        <div id="cr-n-wrap"><label>Número de slides</label><select id="cr-n"><option>5</option><option selected>6</option><option>7</option><option>8</option></select></div>
+        <div><label>Estrutura</label><select id="cr-est"><option>Gancho, problema, solução, CTA</option><option>Passo a passo</option><option>Mito e verdade</option><option>Caso real (genérico, sem nomes)</option></select></div>
+        <div><label>Estilo</label><select id="cr-estilo" onchange="renderTodosSlides()"><option value="marca">Estilo do feed deste perfil</option><option value="claro">Claro (fundo cinza claro)</option></select></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btn-cr" onclick="gerarCarrossel()">Criar</button>
+        <button class="btn2" onclick="novoCarrosselVazio()">Começar vazio</button>
+      </div>
+      <div class="loading" id="cr-load">A escrever</div><div class="err" id="cr-err"></div>
+    </div>
+    <div id="cr-out" style="display:none">
+      <div class="card">
+        <div class="row">
+          <button class="btn" onclick="exportPNGs()">Descarregar PNG (1080x1440)</button>
+          <button class="btn" id="btn-canva" onclick="criarNoCanva()">Criar no Canva (editável)</button>
+          <button class="btn2" onclick="baixarPPTX()">PPTX editável</button>
+          <button class="btn2" onclick="exportPDF()">PDF</button>
+          <button class="btn2" onclick="copiarCSVCanva()">Copiar CSV (Canva Bulk Create)</button>
+          <button class="btn2" onclick="window.open('https://www.canva.com/','_blank')">Abrir Canva</button>
+          <button class="btn2" onclick="window.open('https://higgsfield.ai/','_blank')">Abrir Higgsfield</button>
+          <button class="btn3" onclick="guardarCarrosselComoIdeia()" style="margin-left:auto">Guardar nas ideias</button>
+        </div>
+        <p class="muted small" style="margin-top:8px" id="canva-msg">Criar no Canva envia o carrossel para a tua conta com os títulos e textos editáveis e abre o design. Sem ligação ao Canva, descarrega o PPTX e importa-o no Canva. Para destacar uma palavra, escreve-a entre asteriscos: A tua *ambição*.</p>
+      </div>
+      <div class="slides" id="cr-slides"></div>
+      <div class="card" id="cr-reel-extra" style="margin-top:14px;display:none"><h3>Reel</h3><p class="small muted">A primeira página é a capa. As outras são os textos no ecrã de cada bloco. No Canva, larga o teu vídeo ou o b-roll do Higgsfield em cada página e exporta como vídeo MP4.</p><div class="row" style="margin-top:8px"><button class="btn2" onclick="baixarSRT()">Legendas .srt</button><button class="btn2" onclick="copiar(CR.roteiro||'')">Copiar roteiro</button></div></div>
+      <div class="card" style="margin-top:14px"><h3>Legenda</h3><textarea id="cr-legenda" rows="6"></textarea><div class="row" style="margin-top:8px"><button class="btn2" onclick="copiar(document.getElementById('cr-legenda').value)">Copiar legenda</button></div></div>
+    </div>
+  </section>
+
+  <!-- CEREBRO -->
+  <section class="view" id="v-cerebro">
+    <div class="vh"><div><h2>O meu <em>cérebro</em></h2><p id="cb-sub">De um lado quem tu és, do outro o que já criaste. Tudo o que está aqui entra em cada pedido aos agentes.</p></div>
+      <div class="row"><button class="btn2" onclick="copiar(contextoCerebro(true))">Copiar tudo</button><button class="btn" onclick="extrairVoz()" id="btn-voz">Aprender a minha voz com os posts</button></div></div>
+    <canvas id="constel" width="1100" height="380"></canvas>
+    <p class="muted small" style="margin:6px 0 16px">Cada ponto dourado é um tema do teu cérebro, os pontos pequenos são posts. Toca num ponto para o abrir.</p>
+    <div class="loading" id="voz-load">A ler os teus posts</div><div class="err" id="voz-err"></div>
+    <div id="voz-out"></div>
+    <h3 style="margin-bottom:10px">Quem tu és</h3>
+    <div class="cat-list" id="cat-list"></div>
+  </section>
+
+  <!-- IDEIAS -->
+  <section class="view" id="v-ideias">
+    <div class="vh"><div><h2><em>Ideias</em></h2><p>Tudo o que guardaste do radar, dos roteiros e dos carrosséis. Agenda no calendário ou transforma em conteúdo.</p></div>
+      <button class="btn" onclick="novaIdeia()">Nova ideia</button></div>
+    <div class="row" style="margin-bottom:12px"><select id="id-filtro" style="width:auto" onchange="renderIdeias()"><option value="">Todas</option><option value="nova">Por usar</option><option value="agendada">Agendadas</option><option value="feita">Feitas</option></select></div>
+    <div id="ideias-list"></div>
+  </section>
+
+  <!-- CALENDARIO -->
+  <section class="view" id="v-calendario">
+    <div class="vh"><div><h2><em>Calendário</em> <span id="cal-mes"></span></h2><p>Toca num dia para agendar uma ideia. Toca num conteúdo agendado para o marcar como publicado.</p></div>
+      <div class="row"><button class="btn2" onclick="mudaMes(-1)">Mês anterior</button><button class="btn2" onclick="mudaMes(0)">Hoje</button><button class="btn2" onclick="mudaMes(1)">Mês seguinte</button></div></div>
+    <div class="cal" id="cal"></div>
+  </section>
+
+  <!-- POSTS -->
+  <section class="view" id="v-posts">
+    <div class="vh"><div><h2>Os meus <em>posts</em></h2><p>O histórico que alimenta o cérebro. Cola a legenda ou a transcrição dos teus melhores conteúdos. Quanto mais tiver, melhor o Claude imita a tua voz.</p></div>
+      <div class="row"><button class="btn" onclick="novoPost()">Adicionar post</button><button class="btn2" onclick="document.getElementById('imp-posts').click()">Importar CSV ou JSON</button><input type="file" id="imp-posts" accept=".csv,.json" style="display:none" onchange="importarPosts(this)"></div></div>
+    <p class="muted small" style="margin-bottom:12px">CSV com colunas: data, tipo, titulo, texto, resultado. JSON: lista de objetos com os mesmos campos.</p>
+    <div id="posts-list"></div>
+  </section>
+
+  <!-- DEFINICOES -->
+  <section class="view" id="v-definicoes">
+    <div class="vh"><div><h2><em>Definições</em> e backup</h2><p>Os dados ficam guardados neste browser. Faz backup com frequência, sobretudo antes de limpar o histórico do browser.</p></div></div>
+    <div class="grid2">
+      <div class="card">
+        <h3>API Anthropic</h3>
+        <label>Chave (começa por sk-ant-)</label>
+        <input id="set-key" type="password" placeholder="sk-ant-..." onchange="guardarKey()">
+        <label>Modelo</label>
+        <input id="set-model" onchange="guardarCfg()">
+        <label>Proxy (Cloudflare Worker)</label>
+        <input id="set-proxy" onchange="guardarCfg()">
+        <p class="muted small" style="margin-top:8px">A chave nunca sai deste browser exceto para o teu Worker. Antes de vender o Studio, a chave tem de passar para o Worker com contas de utilizador.</p>
+      </div>
+      <div class="card">
+        <h3>Identidade do perfil ativo</h3>
+        <div class="grid2">
+          <div><label>Nome</label><input id="set-nome" onchange="guardarVisual()"></div>
+          <div><label>Handle</label><input id="set-handle" onchange="guardarVisual()"></div>
+        </div>
+        <label>Cabeçalho dos slides</label><input id="set-header" onchange="guardarVisual()">
+        <div class="grid3">
+          <div><label>Fundo</label><input id="set-bg" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+          <div><label>Destaque</label><input id="set-ac" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+          <div><label>Fundo claro</label><input id="set-light" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+        </div>
+        <label>CTA padrão</label><input id="set-cta" onchange="guardarVisual()">
+        <label>Logótipo (PNG ou JPG)</label>
+        <div class="row"><input type="file" accept="image/*" onchange="carregarLogo(this)" style="flex:1"><button class="btn3 danger" onclick="removerLogo()">Remover</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Canva</h3>
+      <label>Endereço do Worker do Canva</label>
+      <input id="set-canva" placeholder="https://turbotrafego-canva.souwer2007.workers.dev" onchange="guardarCanvaURL()">
+      <div class="row" style="margin-top:10px"><button class="btn" onclick="ligarCanva()">Ligar ao Canva</button><button class="btn2" onclick="desligarCanva()">Desligar</button><span class="muted small" id="canva-estado"></span></div>
+      <p class="muted small" style="margin-top:8px">A ligação usa a tua conta Canva por OAuth. O segredo da app fica só no Worker da Cloudflare, nunca neste browser.</p>
+    </div>
+    <div class="card">
+      <h3>Backup</h3>
+      <div class="row">
+        <button class="btn" onclick="exportarBackup()">Descarregar backup (.json)</button>
+        <button class="btn2" onclick="document.getElementById('imp-bk').click()">Restaurar backup</button>
+        <input type="file" id="imp-bk" accept=".json" style="display:none" onchange="importarBackup(this)">
+      </div>
+      <p class="muted small" style="margin-top:8px" id="bk-info"></p>
+    </div>
+  </section>
+</main>
+</div>
+
+<div class="modal" id="modal"><div class="box" id="modal-box"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════
+// DADOS
+// ════════════════════════════════════════════════════════════
+const LS_KEY = 'tt_studio_v2';
+const CATS = [
+  ['quem_sou','Quem sou','Quem és, o que fazes, a tua história em poucas linhas.'],
+  ['com_quem_falo','Com quem falo','O teu público. Quem é, o que fatura, o que lhe dói.'],
+  ['objetivo','O meu objetivo','O que este perfil tem de conseguir (leads, autoridade, vendas do curso).'],
+  ['o_que_vendo','O que vendo','Produtos, serviços, preços, ofertas ativas.'],
+  ['o_que_partilho','O que partilho','Temas e pilares de conteúdo.'],
+  ['voz','A minha voz','Como falas. Expressões tuas, tom, o que soa a ti.'],
+  ['nunca_faco','O que nunca faço','Regras e proibições. Palavras, formatos, promessas.'],
+  ['ritmo','O meu ritmo','Frequência, dias, formatos por semana.'],
+  ['visual','O meu visual','Cores, tipo de letra, estilo de imagem.']
+];
+
+const REGRAS_BASE = `Escreve sempre em Português de Portugal, sem erros ortográficos e sem soar a IA.
+Nunca uses travessão. Usa vírgula ou ponto final.
+Proibido: "não é X, é Y", "mais do que X", "não se trata apenas de", aberturas sobre o mundo moderno, fechos como "em suma" ou "lembra-te", frases motivacionais vazias.
+Não agrupes ideias em três por defeito. No máximo uma pergunta retórica por texto.
+Frases de tamanho variado, linguagem de um profissional português. Concreto, com números e exemplos quando os houver no contexto. Nunca inventes números, casos ou resultados.`;
+
+function perfilBase(tipo){
+  if(tipo==='turbo') return {
+    nome:'TurboTráfego', handle:'@turbotrafego_gt',
+    visual:{layout:'tt',bg:'#1A1A1A',ac:'#B8860B',hl:'#D4A94F',light:'#F5F5F5',band:'#1A1A1A',font:'Chau Philomene One',fontW:'400',header:'TURBOTRÁFEGO Marketing Digital',cta:'Envia-me uma mensagem para agendarmos uma análise à tua empresa',logo:''},
+    cerebro:{
+      quem_sou:'TurboTráfego, agência portuguesa de marketing digital fundada pelo Miguel Conceição, em Lisboa. Cria sistemas de aquisição de clientes: tráfego pago (Meta Ads, Google Ads), funis, CRM, gestão de redes sociais, agentes de IA de atendimento e venda e automações.',
+      com_quem_falo:'Donos de negócio em Portugal, nunca o consumidor final. Nichos principais: clínicas de estética, clínicas de saúde e bem-estar, imobiliário, apoio domiciliário.',
+      objetivo:'Autoridade, leads e clientes. Posicionar o Miguel como estratega e não como executor.',
+      o_que_vendo:'Gestão de tráfego pago, funis, CRM (TurboGestão e turboCRM), agentes de IA de atendimento e venda, automações.',
+      o_que_partilho:'',
+      voz:'Direto, sem floreados, com opinião clara. Fala de casos concretos e números reais.',
+      nunca_faco:'Nunca escrevo Turbo Tráfego separado, é sempre TurboTráfego. Casos de clientes sempre genéricos, sem nome nem localização. Nada de travessões nem de linhas douradas como elemento visual.',
+      ritmo:'',
+      visual:'Fundo preto #1A1A1A, dourado #B8860B, branco #FFFFFF, cinza claro #F5F5F5. Títulos em Chau Philomene One, maiúsculas, centrados, com uma palavra-chave a dourado; símbolos dourados losango, círculo e triângulo no topo dos carrosséis com contador 1/7; rodapé TURBOTRÁFEGO Marketing Digital. Fotografias realistas de clínicas, escuras com luz dourada. Carrosséis 1080x1440. Halo escuro suave atrás do texto sobre fotografia, sem escurecer a imagem toda.'
+    },
+    posts:[], temas:['Meta Ads e custo por lead em Portugal','Agentes de IA para atendimento e vendas','Marketing para clínicas de estética e saúde','Marketing imobiliário','Novidades do Instagram e Reels'],
+    radar:[], radarData:'', ideias:[], agenda:[]
+  };
+  return {
+    nome:'Miguel Conceição', handle:'@miguelconceicaobjj',
+    visual:{layout:'pessoal',bg:'#141414',ac:'#D4A017',hl:'#5B6CFF',light:'#F5F5F5',band:'#1E2024',font:'Barlow Condensed',fontW:'700',header:'MIGUEL CONCEIÇÃO',cta:'Envia-me mensagem e falamos',logo:''},
+    cerebro:{quem_sou:'Miguel Conceição, empreendedor e empresário, CEO da TurboTráfego, criador de sistemas de aquisição de clientes. Orador e analista na equipa do Luciano Larrossa. Pratica jiu-jitsu.',com_quem_falo:'',objetivo:'',o_que_vendo:'Curso "Dono com IA", 8 semanas para pôr a IA a trabalhar no teu negócio.',o_que_partilho:'',voz:'',nunca_faco:'',ritmo:'',visual:'Fotografia escura e realista em cima, faixa escura em baixo com o título. Título em maiúsculas, condensado e bold, branco, centrado, com uma palavra-chave a azul violeta. Traço curto âmbar por cima do título. Legendas dos Reels em caixas roxas.'},
+    posts:[], temas:['Claude e IA no dia a dia de um dono de negócio','Criar conteúdo com IA','Ferramentas de IA para pequenos negócios'],
+    radar:[], radarData:'', ideias:[], agenda:[]
+  };
+}
+
+let DB;
+function carregarDB(){
+  try{ DB = JSON.parse(localStorage.getItem(LS_KEY)||'null'); }catch(e){ DB=null; }
+  if(!DB || !DB.perfis){
+    DB = { ativo:'turbo', cfg:{model:'claude-sonnet-4-6',proxy:'https://turbotrafego-proxy.souwer2007.workers.dev/'}, perfis:{turbo:perfilBase('turbo'),pessoal:perfilBase('pessoal')} };
+    guardarDB();
+  }
+  DB.cfg = Object.assign({model:'claude-sonnet-4-6',proxy:'https://turbotrafego-proxy.souwer2007.workers.dev/',canva:''}, DB.cfg||{});
+  if(!DB.cfg.canva) DB.cfg.canva='https://turbotrafego-canva.souwer2007.workers.dev';
+  ['turbo','pessoal'].forEach(k=>{ const b=perfilBase(k).visual; DB.perfis[k].visual=Object.assign({},b,DB.perfis[k].visual); ['layout','hl','band','font','fontW'].forEach(f=>{ if(!DB.perfis[k].visual[f]) DB.perfis[k].visual[f]=b[f]; }); }); if(DB.perfis.turbo.visual.font==='Montserrat'){ DB.perfis.turbo.visual.font='Chau Philomene One'; DB.perfis.turbo.visual.fontW='400'; }
+}
+function guardarDB(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(DB)); }
+  catch(e){ toast('Sem espaço no browser. Faz backup e remove o logótipo ou imagens.'); }
+}
+const P = () => DB.perfis[DB.ativo];
+const uid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+
+// ════════════════════════════════════════════════════════════
+// UTILITÁRIOS
+// ════════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function semTravessao(s){ return String(s??'').replace(/\s*[\u2014\u2013]\s*/g,', '); }
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),2200); }
+async function copiar(t){ try{ await navigator.clipboard.writeText(t); toast('Copiado'); }catch(e){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Copiado'); } }
+function hojeISO(off=0){ const d=new Date(); d.setDate(d.getDate()+off); return d.toISOString().slice(0,10); }
+function dataPT(iso){ if(!iso) return ''; const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function dataLonga(){ const d=new Date(); return `${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`; }
+function setLoad(id,on){ $(id).classList.toggle('on',on); }
+function setErr(id,msg){ $(id).textContent = msg||''; }
+function baixar(nome, blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=nome; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500); }
+function slug(s){ return String(s||'conteudo').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'conteudo'; }
+
+// ════════════════════════════════════════════════════════════
+// API
+// ════════════════════════════════════════════════════════════
+function getKey(){ return localStorage.getItem('tt_api_key')||''; }
+async function callAPI(system, userMsg, {web=false, maxTokens=3000}={}){
+  const key=getKey();
+  if(!key.startsWith('sk-ant-')) { $('keybar').classList.add('on'); throw new Error('Falta a chave da API em Definições.'); }
+  const body={ model:DB.cfg.model, max_tokens:maxTokens, system, messages:[{role:'user',content:userMsg}] };
+  if(web) body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:6}];
+  const r = await fetch(DB.cfg.proxy,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key},body:JSON.stringify(body)});
+  if(!r.ok){ const e=await r.json().catch(()=>({})); throw new Error(e.error?.message||('Erro na API: '+r.status)); }
+  const data=await r.json();
+  return (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');
+}
+function extrairJSON(txt){
+  const s=String(txt);
+  const ini=Math.min(...['{','['].map(c=>{const i=s.indexOf(c);return i<0?Infinity:i;}));
+  if(ini===Infinity) throw new Error('A resposta não trouxe dados no formato esperado. Tenta outra vez.');
+  const abre=s[ini], fecha=abre==='{'?'}':']';
+  const fim=s.lastIndexOf(fecha);
+  try{ return JSON.parse(s.slice(ini,fim+1)); }
+  catch(e){ throw new Error('Não consegui ler a resposta do Claude. Tenta outra vez.'); }
+}
+function limpaObj(o){ // tira travessões de todo o texto devolvido
+  if(typeof o==='string') return semTravessao(o);
+  if(Array.isArray(o)) return o.map(limpaObj);
+  if(o && typeof o==='object'){ const r={}; for(const k in o) r[k]=limpaObj(o[k]); return r; }
+  return o;
+}
+
+// contexto do cérebro que entra em todos os pedidos
+function contextoCerebro(paraCopiar=false){
+  const p=P(); const c=p.cerebro;
+  let t=`PERFIL: ${p.nome} (${p.handle})\n`;
+  CATS.forEach(([k,n])=>{ if((c[k]||'').trim()) t+=`\n## ${n}\n${c[k].trim()}\n`; });
+  const posts=[...p.posts].sort((a,b)=>(b.destaque?1:0)-(a.destaque?1:0)||(b.data||'').localeCompare(a.data||'')).slice(0,paraCopiar?200:12);
+  if(posts.length){
+    t+=`\n## Exemplos de posts já publicados (para imitar a voz, nunca copiar)\n`;
+    posts.forEach(x=>{ t+=`- [${x.tipo||'post'}${x.data?', '+dataPT(x.data):''}${x.resultado?', resultado: '+x.resultado:''}] ${x.titulo?x.titulo+': ':''}${String(x.texto||'').slice(0,paraCopiar?4000:600)}\n`; });
+  }
+  return t;
+}
+function sistema(papel){
+  return `${papel}\n\nTrabalhas para o perfil abaixo. Usa tudo o que está no cérebro: voz, público, o que vende, o que nunca faz. Se o cérebro contradiz um pedido, segue o cérebro e diz porquê.\n\n=== CÉREBRO ===\n${contextoCerebro()}\n=== FIM DO CÉREBRO ===\n\nREGRAS DE ESCRITA:\n${REGRAS_BASE}\n\nData de hoje: ${dataLonga()}.`;
+}
+
+// ════════════════════════════════════════════════════════════
+// NAVEGAÇÃO E PERFIL
+// ════════════════════════════════════════════════════════════
+let VIEW='hoje';
+function go(v){
+  if(!document.getElementById('v-'+v)) v='hoje';
+  VIEW=v;
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  document.querySelectorAll('.nav-b[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:renderDef};
+  if(r[v]) r[v]();
+  window.scrollTo(0,0);
+  if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
+}
+function setPerfil(p){
+  DB.ativo=p; guardarDB(); aplicarPerfil(); go(VIEW);
+  toast('Perfil: '+P().nome);
+}
+function aplicarPerfil(){
+  document.querySelectorAll('.perfil-sw button').forEach(b=>b.classList.toggle('on',b.dataset.p===DB.ativo));
+  const p=P(), m=$('brand-mark');
+  m.innerHTML = p.visual.logo ? `<img src="${p.visual.logo}" alt="">` : esc((p.nome||'T')[0]);
+  $('foot-info').textContent = `${p.handle} · ${p.posts.length} posts · ${p.ideias.length} ideias`;
+  $('radar-temas').value = (p.temas||[]).join('\n');
+  $('keybar').classList.toggle('on',!getKey().startsWith('sk-ant-'));
+}
+
+// ════════════════════════════════════════════════════════════
+// HOJE
+// ════════════════════════════════════════════════════════════
+function renderHoje(){
+  const p=P();
+  $('hoje-nome').textContent = DB.ativo==='turbo' ? 'Miguel' : 'Miguel';
+  $('hoje-sub').textContent = `${dataLonga()}. Estás no perfil ${p.nome}.`;
+  const prox = p.agenda.filter(a=>a.data===hojeISO()||a.data===hojeISO(1)).sort((a,b)=>a.data.localeCompare(b.data));
+  $('hoje-agenda').innerHTML = prox.length ? prox.map(a=>`<div class="item" style="padding:10px"><span class="tag">${a.data===hojeISO()?'Hoje':'Amanhã'}</span> ${esc(a.tipo||'')}<h4>${esc(a.titulo)}</h4></div>`).join('') : '<p class="muted">Nada agendado. <a href="#" onclick="go(\'calendario\');return false">Abrir calendário</a></p>';
+  const ids = p.ideias.filter(i=>i.estado==='nova').slice(0,5);
+  $('hoje-ideias').innerHTML = ids.length ? ids.map(i=>`<div style="margin-bottom:8px"><span class="tag">${esc(i.origem||'ideia')}</span> ${esc(i.titulo)}</div>`).join('') : '<p class="muted">Sem ideias por usar. O radar ajuda.</p>';
+  const cheias = CATS.filter(([k])=>(p.cerebro[k]||'').trim().length>20).length;
+  $('hoje-cerebro').innerHTML = `<p><b class="display" style="font-size:28px;color:var(--gold2)">${cheias}/${CATS.length}</b> temas preenchidos</p><p class="muted">${p.posts.length} posts no histórico</p>${cheias<CATS.length?'<p style="margin-top:8px"><a href="#" onclick="go(\'cerebro\');return false">Completar o cérebro</a>. Cada tema vazio é um sítio onde o Claude adivinha.</p>':''}`;
+}
+
+// ════════════════════════════════════════════════════════════
+// RADAR
+// ════════════════════════════════════════════════════════════
+function guardarTemas(){ P().temas = $('radar-temas').value.split('\n').map(s=>s.trim()).filter(Boolean); guardarDB(); }
+async function correrRadar(){
+  guardarTemas();
+  const p=P(); if(!p.temas.length){ setErr('radar-err','Escreve pelo menos um tema.'); return; }
+  setErr('radar-err',''); setLoad('radar-load',true); $('btn-radar').disabled=true;
+  try{
+    const modo=$('radar-modo').value;
+    const pedidoViral = `Procura CONTEÚDO VIRAL dos últimos 30 dias sobre estes temas: Reels e posts de Instagram, TikTok, YouTube Shorts e posts de LinkedIn com desempenho muito acima do normal (visualizações, partilhas, comentários), formatos e ganchos que estão a ser copiados, tendências de áudio ou de formato. Dá prioridade a criadores e marcas de Portugal e do Brasil em português e depois ao mercado internacional. Só incluis métricas que encontraste publicadas; se não as encontraste, escreves "sem métricas públicas".`;
+    const pedidoNoticias = `Procura NOTÍCIAS dos últimos 30 dias sobre estes temas, de preferência de Portugal ou com impacto em Portugal.`;
+    const pedido = modo==='viral'?pedidoViral:modo==='noticias'?pedidoNoticias:pedidoViral+'\n'+pedidoNoticias;
+    const txt = await callAPI(
+      sistema('És o Agente Radar. Pesquisas na web o que está a viralizar e as novidades sobre os temas do perfil, explicas porque funciona e transformas cada achado num ângulo de conteúdo original para o público deste perfil. Nunca sugeres copiar o guião ou a imagem de outro criador.'),
+      `Temas a acompanhar:\n${p.temas.map(t=>'- '+t).join('\n')}\n\n${pedido}\nIndica sempre a fonte e o país. Ignora o que já está nesta lista: ${p.radar.map(r=>r.titulo).slice(0,30).join(' | ')||'(vazia)'}.\n\nDevolve APENAS JSON válido, sem texto antes ou depois, neste formato:\n{"novidades":[{"tipo":"viral ou noticia","tema":"tema da lista","titulo":"título curto","fonte":"criador, conta ou publicação, com país","plataforma":"Instagram, TikTok, YouTube, LinkedIn ou site","data":"AAAA-MM-DD ou aproximada","url":"link se houver","metricas":"números públicos ou sem métricas públicas","resumo":"2 a 3 frases sobre o que é","porque_funciona":"gancho, formato ou emoção que explica o resultado, 1 a 2 frases","angulo":"a versão original que este perfil pode fazer, numa frase","formato":"Reel ou Carrossel"}]}\nEntre 5 e 8 resultados. Só o que encontraste na pesquisa, nada inventado.`,
+      {web:true,maxTokens:5000});
+    const j = limpaObj(extrairJSON(txt));
+    const novas = (j.novidades||[]).map(n=>({...n,id:uid(),visto:hojeISO()}));
+    p.radar = [...novas, ...p.radar].slice(0,60);
+    p.radarData = new Date().toISOString(); guardarDB(); renderRadar();
+    toast(novas.length+' novidades');
+  }catch(e){ setErr('radar-err',e.message); }
+  setLoad('radar-load',false); $('btn-radar').disabled=false;
+}
+function renderRadar(){
+  const p=P();
+  $('radar-temas').value=(p.temas||[]).join('\n');
+  $('radar-ult').textContent = p.radarData ? 'Última procura: '+new Date(p.radarData).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'}) : 'Ainda não procuraste.';
+  $('radar-list').innerHTML = p.radar.map(n=>`
+    <div class="item">
+      <span class="tag">${n.tipo==='viral'?'viral':'notícia'}</span> <span class="tag">${esc(n.tema||'radar')}</span> <span class="muted small">${esc(n.plataforma||'')} ${esc(n.fonte||'')} ${n.data?'· '+esc(n.data):''}</span>
+      <h4>${esc(n.titulo)}</h4>
+      <p class="small">${esc(n.resumo)}</p>
+      ${n.metricas?`<p class="small muted" style="margin-top:4px">${esc(n.metricas)}</p>`:''}
+      ${n.porque_funciona?`<p class="small" style="margin-top:6px"><b>Porque funciona:</b> ${esc(n.porque_funciona)}</p>`:''}
+      <p class="small" style="margin-top:6px;color:var(--gold2)"><b>A tua versão:</b> ${esc(n.angulo||'')}</p>
+      <div class="acts">
+        <button class="btn2" onclick="radarPara('roteiros','${n.id}')">Criar Reel</button>
+        <button class="btn2" onclick="radarPara('carrosseis','${n.id}')">Criar post ou carrossel</button>
+        <button class="btn3" onclick="radarIdeia('${n.id}')">Guardar como ideia</button>
+        ${n.url?`<a class="btn3" href="${esc(n.url)}" target="_blank" rel="noopener">Ler a notícia</a>`:''}
+        <button class="btn3 danger" onclick="radarApagar('${n.id}')">Apagar</button>
+      </div>
+    </div>`).join('') || '<p class="muted">Sem novidades. Carrega em Procurar novidades.</p>';
+}
+function radarItem(id){ return P().radar.find(r=>r.id===id); }
+function radarPara(v,id){
+  const n=radarItem(id); if(!n) return;
+  const txt=`${n.angulo||n.titulo}\nReferência: ${n.titulo} (${n.fonte||''}). Porque funcionou: ${n.porque_funciona||''}`;
+  go(v);
+  if(v==='roteiros') $('rt-tema').value=txt; else $('cr-tema').value=txt;
+}
+function radarIdeia(id){ const n=radarItem(id); if(!n) return; addIdeia({titulo:n.titulo,notas:`${n.resumo}\n\nPorque funciona: ${n.porque_funciona||''}\nA tua versão: ${n.angulo||''}\nFonte: ${n.fonte||''} ${n.url||''}`,origem:'radar',tipo:n.formato||'Reel'}); toast('Guardado nas ideias'); }
+function radarApagar(id){ P().radar=P().radar.filter(r=>r.id!==id); guardarDB(); renderRadar(); }
+function limparRadar(){ if(!confirm('Apagar todas as novidades do radar deste perfil?')) return; P().radar=[]; guardarDB(); renderRadar(); }
+
+// ════════════════════════════════════════════════════════════
+// ROTEIROS
+// ════════════════════════════════════════════════════════════
+let RT=null;
+async function gerarRoteiro(){
+  const tema=$('rt-tema').value.trim(); if(!tema){ setErr('rt-err','Escreve o que queres contar.'); return; }
+  setErr('rt-err',''); setLoad('rt-load',true); $('btn-rt').disabled=true; $('rt-out').innerHTML='';
+  try{
+    const txt=await callAPI(
+      sistema(`És o Agente de Roteiros Virais. Escreves roteiros curtos para Reels e TikTok com foco em retenção.
+Regras fixas:
+- O gancho tem de qualificar o público logo nos primeiros 3 segundos (quem deve ficar e quem pode sair).
+- Gancho em três camadas: dito (o que se fala), lido (texto no ecrã) e visto (o que se vê).
+- Uma ideia por bloco, frases curtas, corte a cada 2 a 3 segundos.
+- Se o gancho usa dor ou medo, o fim fecha em solução e ação possível, nunca em ansiedade.
+- Corta tudo o que não é essencial.`),
+      `Tema: ${tema}\nDuração alvo: ${$('rt-dur').value} segundos\nObjetivo: ${$('rt-obj').value}\nFormato de gravação: ${$('rt-fmt').value}\nContexto extra: ${$('rt-extra').value||'nenhum'}\n\nDevolve APENAS JSON válido:\n{"titulo":"","duracao_estimada":"","gancho":{"dito":"","lido":"","visto":""},"blocos":[{"tempo":"0 a 3 s","fala":"","ecra":"texto no ecrã","edicao":"corte, zoom, b-roll, SFX"}],"cta":"","legenda":"legenda do post com CTA","gravacao":["dica curta de gravação"],"broll_prompts":["prompt em inglês para gerar b-roll no Higgsfield, vertical 9:16, sem texto nem letras"]}`,
+      {maxTokens:3500});
+    RT = limpaObj(extrairJSON(txt)); RT.tema=tema; renderRoteiro();
+  }catch(e){ setErr('rt-err',e.message); }
+  setLoad('rt-load',false); $('btn-rt').disabled=false;
+}
+function roteiroTexto(r){
+  let t=`${r.titulo}\nDuração: ${r.duracao_estimada}\n\nGANCHO\nDito: ${r.gancho?.dito}\nLido: ${r.gancho?.lido}\nVisto: ${r.gancho?.visto}\n\nDESENVOLVIMENTO\n`;
+  (r.blocos||[]).forEach(b=>{ t+=`[${b.tempo}] ${b.fala}\n   Ecrã: ${b.ecra}\n   Edição: ${b.edicao}\n`; });
+  t+=`\nCTA\n${r.cta}\n\nLEGENDA\n${r.legenda}\n\nGRAVAÇÃO\n${(r.gravacao||[]).map(x=>'- '+x).join('\n')}`;
+  return t;
+}
+function renderRoteiro(){
+  const r=RT; if(!r) return;
+  $('rt-out').innerHTML=`
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>${esc(r.titulo)}</h3><span class="tag">${esc(r.duracao_estimada||'')}</span></div>
+    <div class="hook-box"><b class="display" style="color:var(--gold2)">GANCHO</b>
+      <div><b>Dito:</b> ${esc(r.gancho?.dito)}</div><div><b>Lido:</b> ${esc(r.gancho?.lido)}</div><div><b>Visto:</b> ${esc(r.gancho?.visto)}</div>
+      <button class="btn3" onclick="ganchoDoRoteiro()">Testar este gancho no Mestre dos ganchos</button></div>
+    <table class="rt"><tr><th style="width:80px">Tempo</th><th>Fala</th><th>Ecrã</th><th>Edição</th></tr>
+      ${(r.blocos||[]).map(b=>`<tr><td>${esc(b.tempo)}</td><td>${esc(b.fala)}</td><td>${esc(b.ecra)}</td><td class="muted">${esc(b.edicao)}</td></tr>`).join('')}
+    </table>
+    <div class="hook-box"><b class="display" style="color:var(--gold2)">CTA</b><div>${esc(r.cta)}</div></div>
+    <div class="grid2">
+      <div><h3 style="font-size:15px">Como gravar</h3><ul style="margin-left:18px" class="small">${(r.gravacao||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div><h3 style="font-size:15px">B-roll para o Higgsfield</h3>${(r.broll_prompts||[]).map((x,i)=>`<div class="small" style="margin-bottom:6px">${esc(x)} <button class="btn3" onclick="copiar(RT.broll_prompts[${i}])">Copiar</button></div>`).join('')||'<p class="muted small">Sem b-roll.</p>'}</div>
+    </div>
+    <label>Legenda</label><textarea rows="4" id="rt-leg">${esc(r.legenda)}</textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" onclick="copiar(roteiroTexto(RT))">Copiar roteiro</button>
+      <button class="btn2" onclick="baixar(slug(RT.titulo)+'.txt',new Blob([roteiroTexto(RT)],{type:'text/plain'}))">Descarregar .txt</button>
+      <button class="btn2" onclick="window.open('https://higgsfield.ai/','_blank')">Abrir Higgsfield</button>
+      <button class="btn" onclick="reelDoRoteiro()">Criar Reel (capa e textos)</button>
+      <button class="btn2" onclick="guardarRoteiroIdeia()">Guardar nas ideias</button>
+      <button class="btn3" onclick="gerarRoteiro()">Outra versão</button>
+    </div>
+  </div>`;
+}
+function ganchoDoRoteiro(){ go('ganchos'); $('g-in').value=RT.gancho?.dito||''; $('g-modo').value='Primeira frase de Reel'; }
+function guardarRoteiroIdeia(){ addIdeia({titulo:RT.titulo,notas:roteiroTexto(RT),origem:'roteiro',tipo:'Reel'}); toast('Guardado nas ideias'); }
+
+// ════════════════════════════════════════════════════════════
+// GANCHOS
+// ════════════════════════════════════════════════════════════
+let GG=null;
+async function gerarGanchos(){
+  const g=$('g-in').value.trim(); if(!g){ setErr('g-err','Cola um gancho ou uma ideia.'); return; }
+  setErr('g-err',''); setLoad('g-load',true); $('btn-g').disabled=true; $('g-out').innerHTML='';
+  try{
+    const txt=await callAPI(
+      sistema('És o Mestre dos Ganchos. Avalias ganchos com dureza e reescreves para parar o scroll, sem clickbait que o conteúdo não cumpre. Cada versão usa um mecanismo diferente: especificidade com número, contradição, curiosidade, identificação com o público, prova, aviso.'),
+      `Tipo: ${$('g-modo').value}\nGancho ou ideia: "${g}"\n\nDevolve APENAS JSON válido:\n{"diagnostico":"porque está fraco, em 1 a 2 frases diretas","versoes":[{"mecanismo":"nome curto","texto":"o gancho","porque":"porque funciona para este público, 1 frase"}],"recomendada":0,"porque_recomendada":"1 a 2 frases"}\nExatamente 5 versões. Máximo 12 palavras por gancho de Reel, 9 palavras por capa de carrossel.`,
+      {maxTokens:1800});
+    GG=limpaObj(extrairJSON(txt)); renderGanchos();
+  }catch(e){ setErr('g-err',e.message); }
+  setLoad('g-load',false); $('btn-g').disabled=false;
+}
+function renderGanchos(){
+  const g=GG; const rec=+g.recomendada||0;
+  $('g-out').innerHTML=`<div class="card"><p><b>Porque está fraco:</b> ${esc(g.diagnostico)}</p><div class="sep"></div>
+  ${(g.versoes||[]).map((v,i)=>`<div class="gv ${i===rec?'rec':''}"><span class="tag">${esc(v.mecanismo)}</span> ${i===rec?'<span class="tag" style="background:var(--gold);color:#111">Recomendado</span>':''}
+    <div class="t">${esc(v.texto)}</div><div class="small muted">${esc(v.porque)}</div>
+    <div class="acts"><button class="btn3" onclick="copiar(GG.versoes[${i}].texto)">Copiar</button><button class="btn3" onclick="go('roteiros');$('rt-tema').value=GG.versoes[${i}].texto">Fazer roteiro</button><button class="btn3" onclick="go('carrosseis');$('cr-tema').value=GG.versoes[${i}].texto">Fazer carrossel</button></div></div>`).join('')}
+  <p class="small" style="margin-top:8px"><b>Porque recomendo:</b> ${esc(g.porque_recomendada)}</p></div>`;
+}
+
+// ════════════════════════════════════════════════════════════
+// CARROSSÉIS (render em canvas, 1080x1440)
+// ════════════════════════════════════════════════════════════
+let CR=null; const IMG_CACHE={};
+let W=1080,H=1440, FMT='carrossel';
+const FORMATOS={post:{w:1080,h:1440},post45:{w:1080,h:1350},carrossel:{w:1080,h:1440},reel:{w:1080,h:1920}};
+function setFormato(f,manter){
+  FMT=f; W=FORMATOS[f].w; H=FORMATOS[f].h;
+  document.querySelectorAll('#cr-fmts button').forEach(b=>{ b.className=b.dataset.f===f?'btn':'btn2'; });
+  $('cr-n-wrap').style.display = f==='carrossel'?'':'none';
+  $('cr-est').parentElement.style.display = f==='carrossel'?'':'none';
+  if(!manter && CR && CR.formato!==f){ $('cr-out').style.display='none'; CR=null; }
+}
+async function gerarCarrossel(){
+  const tema=$('cr-tema').value.trim(); if(!tema){ setErr('cr-err','Escreve o tema.'); return; }
+  setErr('cr-err',''); setLoad('cr-load',true); $('btn-cr').disabled=true;
+  const n=FMT==='carrossel'?+$('cr-n').value:1;
+  const ratio = FMT==='reel'?'9:16 vertical':FMT==='post45'?'4:5 vertical':'3:4 vertical';
+  const regraImg = `prompt em inglês para Higgsfield, ${ratio}, fotografia realista, ambiente escuro e moody, absolutamente sem texto, letras, números, logótipos ou ecrãs legíveis`;
+  const regraTit = 'com UMA palavra-chave entre asteriscos, ex: A tua *ambição* não combina com o teu sábado';
+  let papel, pedido;
+  if(FMT==='carrossel'){
+    papel='És o Gerador de Carrosséis. Escreves carrosséis de Instagram que se leem sem esforço: uma ideia por slide, título curto, texto curto. Slide 1 é a capa com um gancho que gera tensão. O último slide é o CTA do perfil. Nada de listas soltas de dicas genéricas.';
+    pedido=`Tema: ${tema}\nEstrutura: ${$('cr-est').value}\nNúmero de slides: ${n}\nCTA padrão do perfil: ${P().visual.cta}\n\nDevolve APENAS JSON válido:\n{"titulo":"título interno","slides":[{"titulo":"máx. 8 palavras, ${regraTit}","texto":"máx. 30 palavras, pode ser vazio na capa","prompt_imagem":"${regraImg}"}],"legenda":"legenda com gancho, desenvolvimento curto e CTA","hashtags":["#exemplo"]}\nExatamente ${n} slides.`;
+  } else if(FMT==='reel'){
+    papel='És o Gerador de Reels. Escreves um Reel curto (18 a 22 segundos) com foco em retenção: gancho que qualifica o público nos primeiros 3 segundos, um bloco por ideia, fecho em solução e ação. A capa é o gancho lido.';
+    pedido=`Tema: ${tema}\nCTA padrão do perfil: ${P().visual.cta}\n\nDevolve APENAS JSON válido:\n{"titulo":"título interno","capa":{"titulo":"gancho da capa, máx. 6 palavras, ${regraTit}","prompt_imagem":"${regraImg}"},"blocos":[{"tempo":"0 a 3 s","fala":"o que se diz","ecra":"texto no ecrã, máx. 7 palavras, ${regraTit}","prompt_imagem":"prompt de b-roll em inglês, 9:16, sem texto"}],"legenda":"legenda com gancho e CTA","hashtags":["#exemplo"]}\nEntre 4 e 6 blocos.`;
+  } else {
+    papel='És o Gerador de Posts. Escreves um post estático de Instagram: uma frase de impacto que para o scroll e uma linha de apoio. A legenda faz o resto do trabalho.';
+    pedido=`Tema: ${tema}\nCTA padrão do perfil: ${P().visual.cta}\n\nDevolve APENAS JSON válido:\n{"titulo":"título interno","slides":[{"titulo":"frase principal, máx. 9 palavras, ${regraTit}","texto":"linha de apoio, máx. 18 palavras","prompt_imagem":"${regraImg}"}],"legenda":"legenda com gancho, desenvolvimento e CTA","hashtags":["#exemplo"]}\nExatamente 1 slide.`;
+  }
+  try{
+    const j=limpaObj(extrairJSON(await callAPI(sistema(papel),pedido,{maxTokens:3500})));
+    const tags='\n\n'+(j.hashtags||[]).join(' ');
+    if(FMT==='reel'){
+      CR={id:uid(),formato:'reel',titulo:j.titulo||tema,legenda:(j.legenda||'')+tags,
+        slides:[{titulo:j.capa?.titulo||tema,texto:'',prompt:j.capa?.prompt_imagem||'',img:''},...(j.blocos||[]).map(b=>({titulo:b.ecra||'',texto:'',prompt:b.prompt_imagem||'',img:'',tempo:b.tempo,fala:b.fala}))]};
+      CR.roteiro=(j.blocos||[]).map(b=>`[${b.tempo}] ${b.fala}\n   Ecrã: ${String(b.ecra||'').replace(/\*/g,'')}`).join('\n');
+    } else {
+      CR={id:uid(),formato:FMT,titulo:j.titulo||tema,slides:(j.slides||[]).slice(0,n).map(x=>({titulo:x.titulo||'',texto:x.texto||'',prompt:x.prompt_imagem||'',img:''})),legenda:(j.legenda||'')+tags};
+    }
+    mostrarCarrossel();
+  }catch(e){ setErr('cr-err',e.message); }
+  setLoad('cr-load',false); $('btn-cr').disabled=false;
+}
+function novoCarrosselVazio(){
+  const tema=$('cr-tema').value||'Título';
+  const n=FMT==='carrossel'?+$('cr-n').value:FMT==='reel'?4:1;
+  CR={id:uid(),formato:FMT,titulo:tema,slides:Array.from({length:n},(_,i)=>({titulo:i===0?tema:(FMT==='carrossel'&&i===n-1?'Queres isto no teu *negócio*?':'Texto '+(i+1)),texto:FMT==='carrossel'&&i===n-1?P().visual.cta:'',prompt:'',img:'',tempo:FMT==='reel'&&i>0?`${(i-1)*5} a ${i*5} s`:''})),legenda:''};
+  mostrarCarrossel();
+}
+function reelDoRoteiro(){
+  const r=RT; go('carrosseis'); setFormato('reel'); $('cr-tema').value=r.titulo;
+  CR={id:uid(),formato:'reel',titulo:r.titulo,legenda:r.legenda||'',roteiro:roteiroTexto(r),
+    slides:[{titulo:r.gancho?.lido||r.titulo,texto:'',prompt:(r.broll_prompts||[])[0]||'',img:''},...(r.blocos||[]).map((b,i)=>({titulo:b.ecra||'',texto:'',prompt:(r.broll_prompts||[])[i+1]||'',img:'',tempo:b.tempo,fala:b.fala}))]};
+  mostrarCarrossel();
+}
+function srtTempo(sg){ const h=Math.floor(sg/3600),m=Math.floor(sg%3600/60),x=Math.floor(sg%60),ms=Math.round((sg%1)*1000); return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')},${String(ms).padStart(3,'0')}`; }
+function baixarSRT(){
+  let t=0; const out=CR.slides.slice(1).filter(x=>x.fala||x.titulo).map((x,i)=>{ const m=String(x.tempo||'').match(/(\d+(?:[.,]\d+)?)\D+(\d+(?:[.,]\d+)?)/); let a=t,b=t+4; if(m){ a=parseFloat(m[1].replace(',','.')); b=parseFloat(m[2].replace(',','.')); } t=b; return `${i+1}\n${srtTempo(a)} --> ${srtTempo(b)}\n${String(x.fala||x.titulo).replace(/\*/g,'')}\n`; });
+  baixar(`${slug(CR.titulo)}.srt`,new Blob([out.join('\n')],{type:'text/plain'}));
+}
+function mostrarCarrossel(){
+  setFormato(CR.formato||FMT,true);
+  $('cr-out').style.display='block';
+  $('cr-reel-extra').style.display=CR.formato==='reel'?'block':'none';
+  $('cr-legenda').value=CR.legenda||'';
+  $('cr-slides').innerHTML=CR.slides.map((s,i)=>`
+    <div class="slide-ed">
+      <canvas id="cv-${i}" width="${W}" height="${H}"></canvas>
+      ${s.tempo?`<div class="small muted" style="margin-top:6px">${esc(s.tempo)}${s.fala?': '+esc(s.fala):''}</div>`:''}<input value="${esc(s.titulo)}" oninput="CR.slides[${i}].titulo=this.value;renderSlide(${i})" placeholder="Título">
+      <textarea rows="3" oninput="CR.slides[${i}].texto=this.value;renderSlide(${i})" placeholder="Texto">${esc(s.texto)}</textarea>
+      <details><summary>Imagem de fundo (Higgsfield)</summary>
+        <div class="small muted" style="margin:6px 0">${esc(s.prompt)||'Sem prompt.'}</div>
+        <div class="row"><button class="btn3" onclick="copiar(CR.slides[${i}].prompt)">Copiar prompt</button>
+        <label class="btn3" style="margin:0;display:inline">Carregar imagem<input type="file" accept="image/*" style="display:none" onchange="carregarImgSlide(${i},this)"></label>
+        <button class="btn3 danger" onclick="CR.slides[${i}].img='';renderSlide(${i})">Tirar</button></div>
+      </details>
+      <div class="row" style="margin-top:6px"><button class="btn3" onclick="baixarSlide(${i})">PNG deste slide</button></div>
+    </div>`).join('');
+  renderTodosSlides();
+}
+function carregarImgSlide(i,inp){
+  const f=inp.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>{ CR.slides[i].img=rd.result; renderSlide(i); }; rd.readAsDataURL(f);
+}
+function loadImg(src){
+  if(!src) return Promise.resolve(null);
+  if(IMG_CACHE[src]) return Promise.resolve(IMG_CACHE[src]);
+  return new Promise(r=>{ const im=new Image(); im.onload=()=>{IMG_CACHE[src]=im;r(im);}; im.onerror=()=>r(null); im.src=src; });
+}
+let fontsOK=false;
+async function garantirFontes(){
+  if(fontsOK) return;
+  try{ await Promise.all(['800 80px "Montserrat"','700 80px "Barlow Condensed"','80px "Chau Philomene One"','400 40px "DM Sans"','700 40px "DM Sans"'].map(f=>document.fonts.load(f))); }catch(e){}
+  fontsOK=true;
+}
+// texto com *palavra* em destaque
+function tokens(t){ const out=[]; let prevWS=true; String(t||'').split(/(\*[^*]+\*)/).forEach(seg=>{ if(!seg) return; const hl=/^\*[^*]+\*$/.test(seg); const body=hl?seg.slice(1,-1):seg; const glue=out.length>0 && !prevWS && !/^\s/.test(body); body.split(/\s+/).filter(Boolean).forEach((w,k)=>out.push({w,hl,g:glue&&k===0})); prevWS=/\s$/.test(body); }); return out; }
+function wrapRich(ctx,toks,maxW){
+  const lines=[]; let cur=[], wd=0; const sp=ctx.measureText(' ').width;
+  toks.forEach(t=>{ const tw=ctx.measureText(t.w).width; const nw=cur.length?wd+(t.g?0:sp)+tw:tw; if(nw>maxW && cur.length){ lines.push({toks:cur,w:wd}); cur=[t]; wd=tw; } else { cur.push(t); wd=nw; } });
+  if(cur.length) lines.push({toks:cur,w:wd}); return lines;
+}
+function fitRich(ctx,text,font,maxW,maxH,start,min,lh,upper){
+  const toks=tokens(upper?String(text||'').toUpperCase():text); let size=start, lines;
+  for(;size>=min;size-=4){ ctx.font=font(size); lines=wrapRich(ctx,toks,maxW); if(lines.length*size*lh<=maxH) break; }
+  size=Math.max(size,min); ctx.font=font(size); lines=wrapRich(ctx,toks,maxW);
+  return {size,lines,h:lines.length*size*lh};
+}
+function drawRich(ctx,fit,x,y,maxW,align,lh,col,hlCol,useHalo){
+  const sp=ctx.measureText(' ').width;
+  fit.lines.forEach(l=>{
+    let cx = align==='center' ? x+(maxW-l.w)/2 : x;
+    l.toks.forEach((t,k)=>{ if(k>0&&!t.g) cx+=sp; ctx.fillStyle=t.hl?hlCol:col; halo(ctx,useHalo); ctx.fillText(t.w,cx,y); cx+=ctx.measureText(t.w).width; });
+    y+=fit.size*lh;
+  });
+  ctx.shadowColor='transparent';
+}
+const FONT_FALLBACK = '"DM Sans", Arial, sans-serif';
+async function desenharSlide(ctx,i,opts={}){
+  await garantirFontes();
+  const semTexto=!!opts.semTexto, boxes=[];
+  const s=CR.slides[i], n=CR.slides.length, v=P().visual;
+  const claro = $('cr-estilo').value==='claro';
+  const lay = v.layout||'tt';
+  const M=96, capa=i===0, ultimo=i===n-1;
+  const topo = H>1600?230:0, base = H>1600?340:0;
+  const titleFont = sz=>`${v.fontW||800} ${sz}px "${v.font||'Montserrat'}", ${FONT_FALLBACK}`;
+  const bodyFont = sz=>`400 ${sz}px ${FONT_FALLBACK}`;
+  const fg = claro?'#1A1A1A':'#FFFFFF', bodyCol = claro?'#333333':'#E8E4DC';
+  const img = await loadImg(s.img);
+  ctx.clearRect(0,0,W,H); ctx.textBaseline='top';
+  const addBox=(kind,text,fit,x,y,w,align,lh,col,font,weight)=>boxes.push({kind,text,x,y,w,h:fit.h,size:fit.size,lh,align,col,hl:v.hl,font,weight,upper:kind==='title'});
+
+  if(lay==='pessoal'){
+    // foto em cima, faixa escura em baixo, título centrado com palavra a azul
+    ctx.fillStyle=claro?v.light:(v.bg||'#141414'); ctx.fillRect(0,0,W,H);
+    const tt=fitRich(ctx,s.titulo,titleFont,W-2*M,420,capa?112:96,56,1.02,true);
+    ctx.font=bodyFont(40); const bodyFit=(s.texto||'').trim()?fitRich(ctx,s.texto,bodyFont,W-2*M,300,40,30,1.35,false):null;
+    const need = 70+tt.h+(bodyFit?36+bodyFit.h:0)+110;
+    const bandY = Math.min(H*0.66, H-base-need);
+    if(img){ const sc=Math.max(W/img.width,bandY/img.height); const iw=img.width*sc, ih=img.height*sc; ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,bandY); ctx.clip(); ctx.drawImage(img,(W-iw)/2,(bandY-ih)/2,iw,ih); ctx.restore(); }
+    ctx.fillStyle=claro?v.light:(v.band||'#1E2024'); ctx.fillRect(0,bandY,W,H-bandY);
+    ctx.fillStyle=v.ac; ctx.fillRect(M,bandY+34,150,6);
+    let y=bandY+74;
+    ctx.font=titleFont(tt.size); if(!semTexto) drawRich(ctx,tt,M,y,W-2*M,'center',1.02,fg,v.hl,false);
+    addBox('title',s.titulo,tt,M,y,W-2*M,'center',1.02,fg,v.font,v.fontW); y+=tt.h;
+    if(bodyFit){ y+=36; ctx.font=bodyFont(bodyFit.size); if(!semTexto) drawRich(ctx,bodyFit,M,y,W-2*M,'center',1.35,bodyCol,v.hl,false); addBox('body',s.texto,bodyFit,M,y,W-2*M,'center',1.35,bodyCol,'DM Sans','400'); }
+    ctx.font='500 24px '+FONT_FALLBACK; ctx.fillStyle=claro?'#666':'#8A8F98'; ctx.textAlign='center';
+    ctx.fillText(ultimo?(P().handle||''):(capa?(FMT==='carrossel'?'desliza':''):(FMT==='reel'?'':`${i+1}/${n}`)),W/2,H-base-70); ctx.textAlign='left';
+    return boxes;
+  }
+
+  // layout TurboTráfego: símbolos e contador no topo, título centrado, rodapé com a marca
+  ctx.fillStyle=claro?v.light:v.bg; ctx.fillRect(0,0,W,H);
+  if(img){ const sc=Math.max(W/img.width,H/img.height); const iw=img.width*sc, ih=img.height*sc; ctx.drawImage(img,(W-iw)/2,(H-ih)/2,iw,ih); }
+  const cx=W/2; ctx.fillStyle=v.ac; halo(ctx,!!img);
+  // losango, círculo, triângulo
+  const sy=topo; if(FMT==='carrossel'){ ctx.save(); ctx.translate(cx-110,112+sy); ctx.rotate(Math.PI/4); ctx.fillRect(-13,-13,26,26); ctx.restore();
+  ctx.beginPath(); ctx.arc(cx,112+sy,14,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx+110,96+sy); ctx.lineTo(cx+128,128+sy); ctx.lineTo(cx+92,128+sy); ctx.closePath(); ctx.fill();
+  ctx.font='700 30px '+FONT_FALLBACK; ctx.textAlign='center'; ctx.fillText(`${i+1} / ${n}`,cx,158+sy); ctx.textAlign='left'; }
+  ctx.shadowColor='transparent';
+  const tt=fitRich(ctx,s.titulo,titleFont,W-2*M,capa?520:400,capa?104:88,52,1.08,true);
+  let y=(FMT==='carrossel'?222:150)+topo;
+  ctx.font=titleFont(tt.size); if(!semTexto) drawRich(ctx,tt,M,y,W-2*M,'center',1.08,img?'#FFFFFF':fg,v.hl,!!img);
+  addBox('title',s.titulo,tt,M,y,W-2*M,'center',1.08,img?'#FFFFFF':fg,v.font,v.fontW); y+=tt.h;
+  if((s.texto||'').trim()){
+    y+=44; const b=fitRich(ctx,s.texto,bodyFont,W-2*M-40,H-y-240-base,44,30,1.38,false);
+    ctx.font=bodyFont(b.size); if(!semTexto) drawRich(ctx,b,M+20,y,W-2*M-40,'center',1.38,img?'#F5F5F5':bodyCol,v.hl,!!img);
+    addBox('body',s.texto,b,M+20,y,W-2*M-40,'center',1.38,img?'#F5F5F5':bodyCol,'DM Sans','400');
+  }
+  // rodapé
+  const logo=await loadImg(v.logo);
+  ctx.font='700 28px '+FONT_FALLBACK; ctx.fillStyle=img?'#FFFFFF':(claro?'#1A1A1A':'#FFFFFF'); ctx.textAlign='center'; halo(ctx,!!img);
+  const hd=v.header||''; const hw=ctx.measureText(hd).width;
+  if(logo){ const lx=cx-hw/2-56; ctx.save(); ctx.shadowColor='transparent'; ctx.beginPath(); ctx.arc(lx+20,H-base-96+14,22,0,Math.PI*2); ctx.clip(); ctx.drawImage(logo,lx-2,H-base-96-8,44,44); ctx.restore(); }
+  ctx.fillText(hd,cx,H-base-96); ctx.textAlign='left'; ctx.shadowColor='transparent';
+  return boxes;
+}
+function halo(ctx,on){ if(on){ ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=30; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0; } else ctx.shadowColor='transparent'; }
+async function renderSlide(i){ const cv=$('cv-'+i); if(!cv) return; await desenharSlide(cv.getContext('2d'),i); }
+async function renderTodosSlides(){ if(!CR) return; for(let i=0;i<CR.slides.length;i++) await renderSlide(i); }
+function canvasBlob(cv){ return new Promise(r=>cv.toBlob(r,'image/png')); }
+async function baixarSlide(i){ await renderSlide(i); baixar(`${slug(CR.titulo)}_slide_${i+1}.png`, await canvasBlob($('cv-'+i))); }
+async function exportPNGs(){ for(let i=0;i<CR.slides.length;i++){ await baixarSlide(i); await new Promise(r=>setTimeout(r,350)); } toast('PNG descarregados'); }
+async function exportPDF(){
+  if(!window.jspdf){ toast('A biblioteca de PDF ainda não carregou'); return; }
+  await renderTodosSlides();
+  const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'px',format:[W,H],hotfixes:['px_scaling']});
+  CR.slides.forEach((s,i)=>{ if(i) pdf.addPage([W,H],'portrait'); pdf.addImage($('cv-'+i).toDataURL('image/jpeg',0.92),'JPEG',0,0,W,H); });
+  pdf.save(`${slug(CR.titulo)}_canva.pdf`); toast('PDF pronto para o Canva');
+}
+function csvCel(s){ return '"'+String(s||'').replace(/"/g,'""')+'"'; }
+function copiarCSVCanva(){ copiar('titulo,texto,slide\n'+CR.slides.map((s,i)=>[csvCel(s.titulo),csvCel(s.texto),i+1].join(',')).join('\n')); }
+function guardarCarrosselComoIdeia(){ CR.legenda=$('cr-legenda').value; addIdeia({titulo:CR.titulo,notas:CR.slides.map((s,i)=>`Slide ${i+1}: ${s.titulo}\n${s.texto}`).join('\n\n')+'\n\nLegenda:\n'+CR.legenda,origem:'carrossel',tipo:'Carrossel'}); toast('Guardado nas ideias'); }
+
+
+// ════════════════════════════════════════════════════════════
+// CANVA E PPTX
+// ════════════════════════════════════════════════════════════
+function canvaSid(){ let s=localStorage.getItem('tt_canva_sid'); if(!s){ const b=new Uint8Array(32); crypto.getRandomValues(b); s=btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); localStorage.setItem('tt_canva_sid',s); } return s; }
+function canvaURL(){ return (DB.cfg.canva||'').replace(/\/+$/,''); }
+function guardarCanvaURL(){ DB.cfg.canva=$('set-canva').value.trim(); guardarDB(); estadoCanva(); }
+function ligarCanva(){ if(!canvaURL()){ toast('Falta o endereço do Worker do Canva'); return; } const ret=location.origin+location.pathname; location.href=`${canvaURL()}/canva/login?sid=${encodeURIComponent(canvaSid())}&return=${encodeURIComponent(ret)}`; }
+async function desligarCanva(){ if(!canvaURL()) return; await fetch(`${canvaURL()}/canva/logout`,{method:'POST',headers:{'X-Sid':canvaSid()}}).catch(()=>{}); localStorage.removeItem('tt_canva_sid'); estadoCanva(); toast('Canva desligado'); }
+async function estadoCanva(){
+  const el=$('canva-estado'); if(!el) return;
+  if(!canvaURL()){ el.textContent='Sem Worker configurado.'; return false; }
+  try{ const r=await fetch(`${canvaURL()}/canva/status`,{headers:{'X-Sid':canvaSid()}}); const d=await r.json(); el.textContent=d.ligado?'Ligado à tua conta Canva':'Ainda não ligado'; return d.ligado; }
+  catch(e){ el.textContent='Não consegui falar com o Worker'; return false; }
+}
+async function construirPPTX(){
+  if(!window.PptxGenJS){ throw new Error('A biblioteca de PPTX ainda não carregou. Espera uns segundos.'); }
+  const v=P().visual, pptx=new window.PptxGenJS();
+  pptx.defineLayout({name:'IGF',width:W/144,height:H/144}); pptx.layout='IGF'; pptx.title=CR.titulo;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const ctx=cv.getContext('2d');
+  const toIn=px=>px/144, hex=c=>String(c||'#FFFFFF').replace('#','').toUpperCase();
+  for(let i=0;i<CR.slides.length;i++){
+    const boxes=await desenharSlide(ctx,i,{semTexto:true});
+    const sl=pptx.addSlide(); sl.background={data:cv.toDataURL('image/jpeg',0.9)};
+    boxes.forEach(b=>{
+      const toks=tokens(b.upper?String(b.text).toUpperCase():b.text);
+      const runs=[]; toks.forEach((t,k)=>{ const c=hex(t.hl?b.hl:b.col), tx=(k>0&&!t.g?' ':'')+t.w; const last=runs[runs.length-1]; if(last&&last.options.color===c) last.text+=tx; else runs.push({text:tx,options:{color:c}}); });
+      sl.addText(runs,{x:toIn(b.x),y:toIn(b.y),w:toIn(b.w),h:toIn(b.h+b.size*0.4),fontFace:b.font,fontSize:Math.round(b.size*0.5),bold:+b.weight>=700 && !/Chau/.test(b.font),align:b.align,valign:'top',margin:0,lineSpacingMultiple:b.lh*0.92,fit:'none'});
+    });
+  }
+  await renderTodosSlides();
+  return await pptx.write({outputType:'blob'});
+}
+async function baixarPPTX(){ try{ const b=await construirPPTX(); baixar(`${slug(CR.titulo)}.pptx`,b); toast('PPTX pronto. Importa-o no Canva.'); }catch(e){ toast(e.message); } }
+async function criarNoCanva(){
+  const btn=$('btn-canva'); const msg=$('canva-msg');
+  if(!canvaURL()){ msg.textContent='Falta configurar o Worker do Canva em Definições. Entretanto usa o botão PPTX editável.'; return; }
+  btn.disabled=true; btn.textContent='A enviar para o Canva...';
+  try{
+    CR.legenda=$('cr-legenda').value;
+    const blob=await construirPPTX();
+    const r=await fetch(`${canvaURL()}/canva/import`,{method:'POST',headers:{'X-Sid':canvaSid(),'X-Title':String(CR.titulo).slice(0,50),'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation'},body:blob});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===401){ msg.innerHTML='O Studio ainda não está ligado à tua conta Canva. <a href="#" onclick="ligarCanva();return false">Ligar agora</a>.'; }
+    else if(d.edit_url){ CR.canva=d.edit_url; msg.innerHTML=`Design criado no teu Canva. <a href="${esc(d.edit_url)}" target="_blank" rel="noopener">Abrir para editar</a>.`; window.open(d.edit_url,'_blank'); }
+    else if(d.pending){ msg.textContent='O Canva ainda está a processar. O design aparece na tua conta dentro de momentos.'; }
+    else msg.textContent='Erro do Canva: '+(d.error||r.status);
+  }catch(e){ msg.textContent=e.message; }
+  btn.disabled=false; btn.textContent='Criar no Canva (editável)';
+}
+
+// ════════════════════════════════════════════════════════════
+// CÉREBRO
+// ════════════════════════════════════════════════════════════
+let NODES=[], ANIM=null;
+function renderCerebro(){
+  const p=P();
+  $('cb-sub').textContent=`De um lado quem tu és, do outro o que já criaste (${p.posts.length}). Tudo o que está aqui entra em cada pedido aos agentes.`;
+  $('cat-list').innerHTML=CATS.map(([k,n,dica])=>{ const t=(p.cerebro[k]||'').trim(); const pct=Math.min(100,Math.round(t.length/4)); return `<div class="cat" onclick="editarCat('${k}')"><b>${n}</b><div class="muted">${esc(t)||esc(dica)}</div><div class="bar"><i style="width:${pct}%"></i></div></div>`; }).join('');
+  desenharConstelacao();
+}
+function editarCat(k){
+  const [,n,dica]=CATS.find(c=>c[0]===k);
+  abrirModal(`<h3>${n}</h3><p class="muted small">${esc(dica)}</p><textarea id="m-cat" rows="12" style="margin-top:10px">${esc(P().cerebro[k]||'')}</textarea>
+  <div class="row" style="margin-top:12px"><button class="btn" onclick="P().cerebro['${k}']=semTravessao($('m-cat').value);guardarDB();fecharModal();renderCerebro()">Guardar</button><button class="btn2" onclick="fecharModal()">Cancelar</button></div>`);
+}
+function desenharConstelacao(){
+  const cv=$('constel'); if(!cv) return;
+  const r=cv.getBoundingClientRect(); cv.width=Math.max(600,Math.round(r.width)); cv.height=380;
+  const ctx=cv.getContext('2d'), p=P(), cx=cv.width/2, cy=cv.height/2;
+  NODES=[];
+  CATS.forEach(([k,n],i)=>{ const a=i/CATS.length*Math.PI*2-Math.PI/2; const rr=Math.min(cx,cy)*0.62; NODES.push({x:cx+Math.cos(a)*rr*1.45,y:cy+Math.sin(a)*rr,r:6+Math.min(10,(p.cerebro[k]||'').length/60),label:n,k,tipo:'cat'}); });
+  p.posts.slice(0,200).forEach((x,i)=>{ const a=i*2.399963; const rr=12+Math.sqrt(i+1)*9; NODES.push({x:cx+Math.cos(a)*rr*1.6,y:cy+Math.sin(a)*rr*0.9,r:x.destaque?4:2.4,label:x.titulo||String(x.texto||'').slice(0,40),id:x.id,tipo:'post'}); });
+  cancelAnimationFrame(ANIM);
+  let t0=performance.now();
+  const frame=(t)=>{
+    const dt=(t-t0)/1000;
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.strokeStyle='rgba(184,134,11,0.12)'; ctx.lineWidth=1;
+    NODES.filter(n=>n.tipo==='cat').forEach(n=>{ ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(n.x,n.y); ctx.stroke(); });
+    NODES.forEach((n,i)=>{
+      const pul = n.tipo==='post' ? 0.6+0.4*Math.sin(dt*1.5+i) : 1;
+      ctx.beginPath(); ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+      ctx.fillStyle = n.tipo==='cat' ? '#D4A017' : `rgba(212,160,23,${0.35+0.45*pul})`;
+      ctx.shadowColor='#B8860B'; ctx.shadowBlur=n.tipo==='cat'?18:6; ctx.fill(); ctx.shadowBlur=0;
+      if(n.tipo==='cat'){ ctx.font='500 13px "DM Sans"'; ctx.fillStyle='#F5F5F5'; ctx.textAlign='center'; ctx.fillText(n.label,n.x,n.y-n.r-8); }
+    });
+    ctx.beginPath(); ctx.arc(cx,cy,10,0,Math.PI*2); ctx.fillStyle='#B8860B'; ctx.fill();
+    ctx.font='16px "Chau Philomene One", sans-serif'; ctx.fillStyle='#F5F5F5'; ctx.textAlign='center'; ctx.fillText(p.nome,cx,cy+30);
+    if(VIEW==='cerebro') ANIM=requestAnimationFrame(frame);
+  };
+  ANIM=requestAnimationFrame(frame);
+  cv.onclick=e=>{
+    const b=cv.getBoundingClientRect(); const x=(e.clientX-b.left)*cv.width/b.width, y=(e.clientY-b.top)*cv.height/b.height;
+    const hit=NODES.map(n=>({n,d:Math.hypot(n.x-x,n.y-y)})).filter(o=>o.d<Math.max(14,o.n.r+6)).sort((a,b)=>a.d-b.d)[0];
+    if(!hit) return;
+    if(hit.n.tipo==='cat') editarCat(hit.n.k); else editarPost(hit.n.id);
+  };
+}
+let VOZ=null;
+async function extrairVoz(){
+  const p=P(); if(p.posts.length<3){ setErr('voz-err','Adiciona pelo menos 3 posts em Os meus posts para o Claude aprender a tua voz.'); return; }
+  setErr('voz-err',''); setLoad('voz-load',true); $('btn-voz').disabled=true;
+  try{
+    const txt=await callAPI('És um analista de estilo de escrita. Lês posts de um criador e descreves como ele escreve, com exemplos tirados dos posts. Português de Portugal, sem travessões.',
+      `${contextoCerebro(true)}\n\nAnalisa os posts e devolve APENAS JSON válido:\n{"voz":"como escreve: tom, tamanho de frase, expressões que repete (com exemplos citados), como abre e fecha","ritmo":"formatos e frequência que se veem no histórico","o_que_partilho":"temas recorrentes","nunca_faco":"padrões que nunca aparece a fazer"}\nDescreve só o que vês nos posts.`,{maxTokens:2500});
+    VOZ=limpaObj(extrairJSON(txt));
+    $('voz-out').innerHTML=`<div class="card"><h3>Proposta para o teu cérebro</h3><p class="muted small">Revê antes de aplicar. Aplicar substitui o texto desses temas.</p>
+      ${['voz','ritmo','o_que_partilho','nunca_faco'].map(k=>`<label>${CATS.find(c=>c[0]===k)[1]}</label><textarea id="voz-${k}" rows="4">${esc(VOZ[k]||'')}</textarea>`).join('')}
+      <div class="row" style="margin-top:10px"><button class="btn" onclick="aplicarVoz()">Aplicar ao cérebro</button><button class="btn2" onclick="$('voz-out').innerHTML=''">Descartar</button></div></div>`;
+  }catch(e){ setErr('voz-err',e.message); }
+  setLoad('voz-load',false); $('btn-voz').disabled=false;
+}
+function aplicarVoz(){ ['voz','ritmo','o_que_partilho','nunca_faco'].forEach(k=>{ const v=$('voz-'+k).value.trim(); if(v) P().cerebro[k]=semTravessao(v); }); guardarDB(); $('voz-out').innerHTML=''; renderCerebro(); toast('Cérebro atualizado'); }
+
+// ════════════════════════════════════════════════════════════
+// IDEIAS
+// ════════════════════════════════════════════════════════════
+function addIdeia(o){ P().ideias.unshift({id:uid(),criada:hojeISO(),estado:'nova',tipo:'Reel',origem:'manual',notas:'',...o}); guardarDB(); aplicarPerfil(); }
+function novaIdeia(){ editarIdeia(null); }
+function editarIdeia(id){
+  const i = id ? P().ideias.find(x=>x.id===id) : {titulo:'',notas:'',tipo:'Reel',estado:'nova'};
+  abrirModal(`<h3>${id?'Editar ideia':'Nova ideia'}</h3>
+    <label>Título</label><input id="m-it" value="${esc(i.titulo)}">
+    <div class="grid2"><div><label>Formato</label><select id="m-itp">${['Reel','Carrossel','Estático','Story','LinkedIn'].map(t=>`<option ${t===i.tipo?'selected':''}>${t}</option>`).join('')}</select></div>
+    <div><label>Agendar para</label><input type="date" id="m-id" value="${esc(i.data||'')}"></div></div>
+    <label>Notas</label><textarea id="m-in" rows="8">${esc(i.notas)}</textarea>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="guardarIdeia('${id||''}')">Guardar</button><button class="btn2" onclick="fecharModal()">Cancelar</button>${id?`<button class="btn3 danger" style="margin-left:auto" onclick="apagarIdeia('${id}')">Apagar</button>`:''}</div>`);
+}
+function guardarIdeia(id){
+  const d={titulo:$('m-it').value.trim()||'Sem título',tipo:$('m-itp').value,notas:$('m-in').value,data:$('m-id').value};
+  let i;
+  if(id){ i=P().ideias.find(x=>x.id===id); Object.assign(i,d); } else { addIdeia(d); i=P().ideias[0]; }
+  sincAgenda(i); guardarDB(); fecharModal(); if(VIEW==='ideias') renderIdeias(); if(VIEW==='calendario') renderCal();
+}
+function sincAgenda(i){
+  const p=P(); p.agenda=p.agenda.filter(a=>a.ideia!==i.id);
+  if(i.data){ p.agenda.push({id:uid(),ideia:i.id,data:i.data,titulo:i.titulo,tipo:i.tipo,feito:i.estado==='feita'}); if(i.estado==='nova') i.estado='agendada'; }
+  else if(i.estado==='agendada') i.estado='nova';
+}
+function apagarIdeia(id){ if(!confirm('Apagar esta ideia?')) return; const p=P(); p.ideias=p.ideias.filter(x=>x.id!==id); p.agenda=p.agenda.filter(a=>a.ideia!==id); guardarDB(); fecharModal(); renderIdeias(); aplicarPerfil(); }
+function ideiaPara(v,id){ const i=P().ideias.find(x=>x.id===id); go(v); (v==='roteiros'?$('rt-tema'):$('cr-tema')).value=i.titulo+(i.notas?'\n'+i.notas.slice(0,400):''); }
+function renderIdeias(){
+  const f=$('id-filtro').value;
+  const l=P().ideias.filter(i=>!f||i.estado===f);
+  $('ideias-list').innerHTML = l.map(i=>`<div class="item"><span class="tag">${esc(i.tipo)}</span> <span class="tag">${esc(i.origem)}</span> <span class="muted small">${i.estado==='agendada'?'agendada para '+dataPT(i.data):i.estado==='feita'?'publicada':'por usar'}</span>
+    <h4>${esc(i.titulo)}</h4><div class="small muted" style="white-space:pre-wrap;max-height:4.6em;overflow:hidden">${esc(i.notas)}</div>
+    <div class="acts"><button class="btn2" onclick="editarIdeia('${i.id}')">Abrir e agendar</button><button class="btn3" onclick="ideiaPara('roteiros','${i.id}')">Fazer roteiro</button><button class="btn3" onclick="ideiaPara('carrosseis','${i.id}')">Fazer carrossel</button></div></div>`).join('') || '<p class="muted">Sem ideias aqui.</p>';
+}
+
+// ════════════════════════════════════════════════════════════
+// CALENDÁRIO
+// ════════════════════════════════════════════════════════════
+let CAL=new Date(); CAL.setDate(1);
+function mudaMes(d){ if(d===0){ CAL=new Date(); CAL.setDate(1);} else CAL.setMonth(CAL.getMonth()+d); renderCal(); }
+function renderCal(){
+  $('cal-mes').textContent=`${MESES[CAL.getMonth()]} ${CAL.getFullYear()}`;
+  const ini=new Date(CAL); const off=(ini.getDay()+6)%7; ini.setDate(1-off);
+  const p=P(); let h=['seg','ter','qua','qui','sex','sáb','dom'].map(d=>`<div class="dh">${d}</div>`).join('');
+  for(let k=0;k<42;k++){
+    const d=new Date(ini); d.setDate(ini.getDate()+k);
+    const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const evs=p.agenda.filter(a=>a.data===iso);
+    h+=`<div class="d ${d.getMonth()!==CAL.getMonth()?'out':''} ${iso===hojeISO()?'hoje':''}" onclick="if(event.target===this||event.target.classList.contains('n'))agendarDia('${iso}')"><div class="n">${d.getDate()}</div>${evs.map(a=>`<div class="ev ${a.feito?'done':''}" title="${esc(a.titulo)}" onclick="toggleFeito('${a.id}')">${esc(a.tipo)} · ${esc(a.titulo)}</div>`).join('')}</div>`;
+  }
+  $('cal').innerHTML=h;
+}
+function agendarDia(iso){
+  const livres=P().ideias.filter(i=>i.estado==='nova');
+  abrirModal(`<h3>Agendar para ${dataPT(iso)}</h3>
+    ${livres.length?`<label>Escolhe uma ideia</label><select id="m-ag">${livres.map(i=>`<option value="${i.id}">${esc(i.tipo)} · ${esc(i.titulo)}</option>`).join('')}</select><div class="row" style="margin-top:12px"><button class="btn" onclick="agendarIdeia('${iso}')">Agendar</button></div><div class="sep"></div>`:'<p class="muted">Não tens ideias por usar.</p>'}
+    <button class="btn2" onclick="fecharModal();editarIdeia(null);setTimeout(()=>$('m-id').value='${iso}',30)">Criar ideia nova para este dia</button>`);
+}
+function agendarIdeia(iso){ const i=P().ideias.find(x=>x.id===$('m-ag').value); i.data=iso; sincAgenda(i); guardarDB(); fecharModal(); renderCal(); }
+function toggleFeito(aid){
+  const p=P(), a=p.agenda.find(x=>x.id===aid); a.feito=!a.feito;
+  const i=p.ideias.find(x=>x.id===a.ideia); if(i) i.estado=a.feito?'feita':'agendada';
+  guardarDB(); renderCal(); toast(a.feito?'Marcado como publicado':'Voltou a agendado');
+}
+
+// ════════════════════════════════════════════════════════════
+// POSTS
+// ════════════════════════════════════════════════════════════
+function novoPost(){ editarPost(null); }
+function editarPost(id){
+  const x = id ? P().posts.find(p=>p.id===id) : {tipo:'Reel',data:hojeISO(),titulo:'',texto:'',resultado:'',destaque:false};
+  if(!x) return;
+  abrirModal(`<h3>${id?'Post':'Adicionar post'}</h3>
+    <div class="grid2"><div><label>Formato</label><select id="m-pt">${['Reel','Carrossel','Estático','Story','LinkedIn','Substack'].map(t=>`<option ${t===x.tipo?'selected':''}>${t}</option>`).join('')}</select></div><div><label>Data</label><input type="date" id="m-pd" value="${esc(x.data||'')}"></div></div>
+    <label>Título ou gancho</label><input id="m-ptt" value="${esc(x.titulo)}">
+    <label>Legenda, texto dos slides ou transcrição</label><textarea id="m-ptx" rows="9">${esc(x.texto)}</textarea>
+    <label>Resultado (opcional, ex: 120 mil visualizações, 40 mensagens)</label><input id="m-pr" value="${esc(x.resultado)}">
+    <label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="m-pdq" ${x.destaque?'checked':''} style="width:auto"> Post de referência (pesa mais no cérebro)</label>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="guardarPost('${id||''}')">Guardar</button><button class="btn2" onclick="fecharModal()">Cancelar</button>${id?`<button class="btn3 danger" style="margin-left:auto" onclick="apagarPost('${id}')">Apagar</button>`:''}</div>`);
+}
+function guardarPost(id){
+  const d={tipo:$('m-pt').value,data:$('m-pd').value,titulo:$('m-ptt').value.trim(),texto:$('m-ptx').value,resultado:$('m-pr').value.trim(),destaque:$('m-pdq').checked};
+  if(!d.texto.trim()&&!d.titulo){ toast('Falta o texto'); return; }
+  if(id) Object.assign(P().posts.find(p=>p.id===id),d); else P().posts.unshift({id:uid(),...d});
+  guardarDB(); fecharModal(); aplicarPerfil(); if(VIEW==='posts') renderPosts(); if(VIEW==='cerebro') renderCerebro();
+}
+function apagarPost(id){ if(!confirm('Apagar este post do cérebro?')) return; P().posts=P().posts.filter(p=>p.id!==id); guardarDB(); fecharModal(); renderPosts(); aplicarPerfil(); }
+function renderPosts(){
+  $('posts-list').innerHTML = P().posts.map(x=>`<div class="item" onclick="editarPost('${x.id}')" style="cursor:pointer"><span class="tag">${esc(x.tipo)}</span> ${x.destaque?'<span class="tag">referência</span>':''} <span class="muted small">${dataPT(x.data)} ${x.resultado?'· '+esc(x.resultado):''}</span><h4>${esc(x.titulo||String(x.texto).slice(0,70))}</h4><div class="small muted" style="max-height:3em;overflow:hidden">${esc(x.texto)}</div></div>`).join('') || '<p class="muted">Ainda sem posts. Começa pelos 10 que melhor correram.</p>';
+}
+function parseCSV(t){
+  const rows=[]; let row=[],cel='',q=false;
+  for(let i=0;i<t.length;i++){ const c=t[i];
+    if(q){ if(c==='"'&&t[i+1]==='"'){cel+='"';i++;} else if(c==='"') q=false; else cel+=c; }
+    else if(c==='"') q=true; else if(c===','||c===';'){row.push(cel);cel='';} else if(c==='\n'){row.push(cel);rows.push(row);row=[];cel='';} else if(c!=='\r') cel+=c; }
+  if(cel||row.length){row.push(cel);rows.push(row);}
+  const hd=rows.shift().map(h=>h.trim().toLowerCase());
+  return rows.filter(r=>r.some(Boolean)).map(r=>Object.fromEntries(hd.map((h,i)=>[h,r[i]||''])));
+}
+function importarPosts(inp){
+  const f=inp.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>{
+    try{
+      let l = f.name.endsWith('.json') ? JSON.parse(rd.result) : parseCSV(rd.result);
+      if(!Array.isArray(l)) l=l.posts||[];
+      const novos=l.map(o=>({id:uid(),tipo:o.tipo||'Reel',data:o.data||'',titulo:o.titulo||'',texto:o.texto||o.legenda||o.caption||'',resultado:o.resultado||'',destaque:false})).filter(o=>o.texto||o.titulo);
+      P().posts.unshift(...novos); guardarDB(); renderPosts(); aplicarPerfil(); toast(novos.length+' posts importados');
+    }catch(e){ toast('Ficheiro inválido'); }
+    inp.value='';
+  }; rd.readAsText(f);
+}
+
+// ════════════════════════════════════════════════════════════
+// DEFINIÇÕES
+// ════════════════════════════════════════════════════════════
+function renderDef(){
+  const v=P().visual;
+  $('set-key').value=getKey(); $('set-model').value=DB.cfg.model; $('set-proxy').value=DB.cfg.proxy;
+  $('set-nome').value=P().nome; $('set-handle').value=P().handle; $('set-header').value=v.header;
+  $('set-bg').value=v.bg; $('set-ac').value=v.ac; $('set-light').value=v.light; $('set-cta').value=v.cta;
+  const kb=Math.round(new Blob([localStorage.getItem(LS_KEY)||'']).size/1024);
+  $('set-canva').value=DB.cfg.canva||''; estadoCanva();
+  $('bk-info').textContent=`Ocupação atual: ${kb} KB (o browser aguenta cerca de 5000 KB).`;
+}
+function guardarKey(){ const k=$('set-key').value.trim(); if(k&&!k.startsWith('sk-ant-')){ toast('A chave tem de começar por sk-ant-'); return; } k?localStorage.setItem('tt_api_key',k):localStorage.removeItem('tt_api_key'); aplicarPerfil(); toast(k?'Chave guardada':'Chave removida'); }
+function guardarCfg(){ DB.cfg.model=$('set-model').value.trim()||'claude-sonnet-4-6'; DB.cfg.proxy=$('set-proxy').value.trim(); guardarDB(); toast('Guardado'); }
+function guardarVisual(){
+  const p=P(); p.nome=$('set-nome').value; p.handle=$('set-handle').value;
+  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,light:$('set-light').value,cta:$('set-cta').value});
+  guardarDB(); aplicarPerfil(); toast('Identidade guardada');
+}
+function carregarLogo(inp){
+  const f=inp.files[0]; if(!f) return;
+  const im=new Image(); im.onload=()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const s=Math.min(im.width,im.height); c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,256,256); P().visual.logo=c.toDataURL('image/png'); guardarDB(); aplicarPerfil(); toast('Logótipo guardado'); };
+  im.src=URL.createObjectURL(f);
+}
+function removerLogo(){ P().visual.logo=''; guardarDB(); aplicarPerfil(); }
+function exportarBackup(){ baixar(`turbotrafego-studio-backup-${hojeISO()}.json`, new Blob([JSON.stringify(DB,null,1)],{type:'application/json'})); }
+function importarBackup(inp){
+  const f=inp.files[0]; if(!f) return;
+  const rd=new FileReader(); rd.onload=()=>{ try{ const d=JSON.parse(rd.result); if(!d.perfis) throw 0; if(!confirm('Substituir todos os dados deste browser pelo backup?')) return; DB=d; guardarDB(); aplicarPerfil(); go('hoje'); toast('Backup restaurado'); }catch(e){ toast('Backup inválido'); } inp.value=''; };
+  rd.readAsText(f);
+}
+
+// ════════════════════════════════════════════════════════════
+// MODAL E ARRANQUE
+// ════════════════════════════════════════════════════════════
+function abrirModal(html){ $('modal-box').innerHTML=html; $('modal').classList.add('on'); }
+function fecharModal(){ $('modal').classList.remove('on'); }
+$('modal').addEventListener('click',e=>{ if(e.target.id==='modal') fecharModal(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') fecharModal(); });
+window.addEventListener('resize',()=>{ if(VIEW==='cerebro') desenharConstelacao(); });
+
+carregarDB();
+aplicarPerfil();
+setFormato('carrossel');
+if(location.hash.startsWith('#canva')){ const ok=location.hash==='#canva-ok'; history.replaceState(null,'',location.pathname+'#definicoes'); go('definicoes'); setTimeout(()=>toast(ok?'Canva ligado':'O Canva recusou a ligação'),300); }
+else go((location.hash||'#hoje').slice(1).replace(/[^a-z]/g,'')||'hoje');
+</script>
+</body>
+</html>

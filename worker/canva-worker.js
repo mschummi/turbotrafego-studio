@@ -4,6 +4,7 @@
 //   Segredo:   CANVA_CLIENT_SECRET   (colocado por ti em Settings > Variables and Secrets)
 //   KV:        CANVA_KV              (namespace ligado ao Worker)
 //   Meta:      META_APP_ID (variável), META_APP_SECRET (segredo)
+//   Instagram direto (sem Página): IG_APP_ID (variável), IG_APP_SECRET (segredo)
 //   Cron:      * * * * *  (publica os agendamentos)
 
 const AUTH_URL = 'https://www.canva.com/api/oauth/authorize';
@@ -84,6 +85,34 @@ async function metaPages(userToken) {
   return (d.data || []).map(p => ({ id: p.id, name: p.name, token: p.access_token, ig: p.instagram_business_account ? { id: p.instagram_business_account.id, username: p.instagram_business_account.username } : null }));
 }
 
+
+// ── Instagram direto (login do próprio Instagram, não precisa de Página) ──
+const IGAPI = 'https://graph.instagram.com/v23.0';
+const IGL_SCOPES = 'instagram_business_basic,instagram_business_content_publish';
+async function graphIG(path, params = {}, method = 'GET') {
+  const u = new URL(IGAPI + path);
+  Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, typeof v === 'string' ? v : (typeof v === 'object' ? JSON.stringify(v) : String(v))));
+  const r = await fetch(u, { method });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) throw new Error('Instagram: ' + (d.error?.error_user_msg || d.error?.message || r.status));
+  return d;
+}
+async function iglGet(env, sid) { return JSON.parse(await env.CANVA_KV.get('igl:' + sid) || 'null'); }
+async function iglAccount(env, sid, id) {
+  const st = await iglGet(env, sid);
+  const a = st?.accounts?.find(x => x.id === id);
+  if (!a) throw new Error('Conta de Instagram não está ligada. Liga outra vez em Definições.');
+  // o token dura 60 dias: renova uma vez por semana
+  if (Date.now() - a.em > 7 * 86400000) {
+    try {
+      const d = await graphIG('/refresh_access_token', { grant_type: 'ig_refresh_token', access_token: a.token });
+      a.token = d.access_token; a.em = Date.now();
+      await env.CANVA_KV.put('igl:' + sid, JSON.stringify(st), { expirationTtl: 60 * 60 * 24 * 90 });
+    } catch (e) { /* mantém o token atual */ }
+  }
+  return a;
+}
+
 // exporta o design do Canva (JPG por página ou MP4) e devolve os URLs
 async function canvaExport(env, sid, designId, tipo) {
   const access = await getAccess(env, sid);
@@ -102,19 +131,27 @@ async function canvaExport(env, sid, designId, tipo) {
   return job.urls;
 }
 
-async function igContainerStatus(id, token) {
-  const d = await graph('/' + id, { fields: 'status_code', access_token: token });
+async function igContainerStatus(id, token, g = graph) {
+  const d = await g('/' + id, { fields: 'status_code', access_token: token });
   return d.status_code;
 }
 
 // avança um trabalho de publicação um passo de cada vez (corre no cron)
 async function avancarJob(env, key, job, base) {
   const save = () => env.CANVA_KV.put(key, JSON.stringify(job), { expirationTtl: 60 * 60 * 24 * 60 });
-  const meta = JSON.parse(await env.CANVA_KV.get('meta:' + job.sid) || 'null');
-  if (!meta) throw new Error('Studio não está ligado ao Meta.');
-  const page = (meta.pages || []).find(p => p.id === job.pageId);
-  if (!page) throw new Error('Página de Facebook não encontrada na ligação ao Meta.');
-  const tok = page.token;
+  const direct = String(job.pageId).startsWith('ig:');
+  let page, tok, G = graph;
+  if (direct) {
+    const a = await iglAccount(env, job.sid, job.pageId.slice(3));
+    page = { id: a.id, name: '@' + a.username, ig: { id: a.id, username: a.username } };
+    tok = a.token; G = graphIG; job.fb = false;
+  } else {
+    const meta = JSON.parse(await env.CANVA_KV.get('meta:' + job.sid) || 'null');
+    if (!meta) throw new Error('Studio não está ligado ao Meta.');
+    page = (meta.pages || []).find(p => p.id === job.pageId);
+    if (!page) throw new Error('Página de Facebook não encontrada na ligação ao Meta.');
+    tok = page.token;
+  }
   const mediaUrls = () => job.urls.map((_, n) => `${base}/media/${job.id}/${n}`);
 
   if (job.etapa === 'exportar') {
@@ -127,24 +164,24 @@ async function avancarJob(env, key, job, base) {
     const igId = page.ig?.id; if (!igId) throw new Error('Esta página não tem Instagram profissional ligado.');
     const urls = mediaUrls();
     if (job.tipo === 'reel') {
-      const c = await graph(`/${igId}/media`, { media_type: 'REELS', video_url: urls[0], caption: job.legenda, share_to_feed: true, access_token: tok }, 'POST');
+      const c = await G(`/${igId}/media`, { media_type: 'REELS', video_url: urls[0], caption: job.legenda, share_to_feed: true, access_token: tok }, 'POST');
       job.igContainer = c.id;
     } else if (job.tipo === 'carrossel' && urls.length > 1) {
       const kids = [];
-      for (const u of urls) kids.push((await graph(`/${igId}/media`, { image_url: u, is_carousel_item: true, access_token: tok }, 'POST')).id);
-      const c = await graph(`/${igId}/media`, { media_type: 'CAROUSEL', children: kids.join(','), caption: job.legenda, access_token: tok }, 'POST');
+      for (const u of urls) kids.push((await G(`/${igId}/media`, { image_url: u, is_carousel_item: true, access_token: tok }, 'POST')).id);
+      const c = await G(`/${igId}/media`, { media_type: 'CAROUSEL', children: kids.join(','), caption: job.legenda, access_token: tok }, 'POST');
       job.igContainer = c.id;
     } else {
-      const c = await graph(`/${igId}/media`, { image_url: urls[0], caption: job.legenda, access_token: tok }, 'POST');
+      const c = await G(`/${igId}/media`, { image_url: urls[0], caption: job.legenda, access_token: tok }, 'POST');
       job.igContainer = c.id;
     }
     job.etapa = 'ig_publicar'; await save();
   }
   if (job.etapa === 'ig_publicar') {
-    const st = await igContainerStatus(job.igContainer, tok);
+    const st = await igContainerStatus(job.igContainer, tok, G);
     if (st === 'ERROR' || st === 'EXPIRED') throw new Error('Instagram recusou o ficheiro (' + st + ').');
     if (st !== 'FINISHED') return; // vídeo ainda a processar, volta no próximo minuto
-    const p = await graph(`/${page.ig.id}/media_publish`, { creation_id: job.igContainer, access_token: tok }, 'POST');
+    const p = await G(`/${page.ig.id}/media_publish`, { creation_id: job.igContainer, access_token: tok }, 'POST');
     job.igPost = p.id; job.etapa = job.fb ? 'fb' : 'fim'; await save();
   }
   if (job.etapa === 'fb') {
@@ -200,16 +237,46 @@ async function metaRoutes(req, env, url, ctx) {
     await env.CANVA_KV.put('meta:' + st.sid, JSON.stringify({ user: long.access_token, pages, em: Date.now() }), { expirationTtl: 60 * 60 * 24 * 60 });
     return Response.redirect(st.ret + '#meta-ok', 302);
   }
+  if (url.pathname === '/igl/login') {
+    const sid = url.searchParams.get('sid'); const ret = url.searchParams.get('return') || env.ALLOWED_ORIGIN;
+    if (!validSid(sid)) return new Response('sid inválido', { status: 400 });
+    if (!ret.startsWith(env.ALLOWED_ORIGIN + '/') && ret !== env.ALLOWED_ORIGIN) return new Response('return inválido', { status: 400 });
+    if (!env.IG_APP_ID || !env.IG_APP_SECRET) return new Response('Faltam IG_APP_ID e IG_APP_SECRET no Worker.', { status: 500 });
+    const state = rand(24);
+    await env.CANVA_KV.put('mst:' + state, JSON.stringify({ sid, ret, igl: true }), { expirationTtl: 600 });
+    const q = new URLSearchParams({ client_id: env.IG_APP_ID, redirect_uri: base + '/igl/callback', response_type: 'code', scope: IGL_SCOPES, state, force_reauth: 'true' });
+    return Response.redirect('https://www.instagram.com/oauth/authorize?' + q, 302);
+  }
+  if (url.pathname === '/igl/callback') {
+    const raw = await env.CANVA_KV.get('mst:' + (url.searchParams.get('state') || ''));
+    if (!raw) return new Response('Pedido expirado. Volta ao Studio e liga outra vez.', { status: 400 });
+    const st = JSON.parse(raw);
+    if (url.searchParams.get('error') || !url.searchParams.get('code')) return Response.redirect(st.ret + '#meta-erro', 302);
+    const r = await fetch('https://api.instagram.com/oauth/access_token', { method: 'POST', body: new URLSearchParams({
+      client_id: env.IG_APP_ID, client_secret: env.IG_APP_SECRET, grant_type: 'authorization_code', redirect_uri: base + '/igl/callback', code: url.searchParams.get('code') }) });
+    let d = await r.json().catch(() => ({}));
+    if (d.data && d.data[0]) d = d.data[0];
+    if (!r.ok || !d.access_token) throw new Error('Instagram: ' + (d.error_message || d.error?.message || r.status));
+    const long = await graphIG('/access_token', { grant_type: 'ig_exchange_token', client_secret: env.IG_APP_SECRET, access_token: d.access_token });
+    const me = await graphIG('/me', { fields: 'user_id,username,account_type', access_token: long.access_token });
+    const acc = { id: String(me.user_id || d.user_id || me.id), username: me.username, tipo: me.account_type, token: long.access_token, em: Date.now() };
+    const cur = (await iglGet(env, st.sid)) || { accounts: [] };
+    cur.accounts = cur.accounts.filter(x => x.id !== acc.id).concat(acc);
+    await env.CANVA_KV.put('igl:' + st.sid, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 90 });
+    return Response.redirect(st.ret + '#meta-ok', 302);
+  }
   if (url.pathname === '/meta/accounts') {
     const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { ligado: false });
     const m = JSON.parse(await env.CANVA_KV.get('meta:' + sid) || 'null');
-    if (!m) return json(env, { ligado: false });
-    return json(env, { ligado: true, pages: m.pages.map(p => ({ id: p.id, name: p.name, ig: p.ig })) });
+    const igl = await iglGet(env, sid);
+    if (!m && !igl) return json(env, { ligado: false });
+    return json(env, { ligado: true, pages: (m?.pages || []).map(p => ({ id: p.id, name: p.name, ig: p.ig })), igDirect: (igl?.accounts || []).map(a => ({ id: a.id, username: a.username })) });
   }
   if (url.pathname === '/publish' && req.method === 'POST') {
     const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);
     const b = await req.json();
     if (!b.designId || !b.pageId || !['post', 'carrossel', 'reel'].includes(b.tipo)) return json(env, { error: 'Faltam dados para publicar.' }, 400);
+    if (String(b.pageId).startsWith('ig:')) { b.ig = true; b.fb = false; }
     if (!b.ig && !b.fb) return json(env, { error: 'Escolhe Instagram, Facebook ou os dois.' }, 400);
     const id = rand(12);
     const job = { id, sid, designId: b.designId, tipo: b.tipo, legenda: String(b.legenda || '').slice(0, 2200), pageId: b.pageId, ig: !!b.ig, fb: !!b.fb, perfil: b.perfil || '', titulo: String(b.titulo || '').slice(0, 120), quando: b.quando || new Date().toISOString(), criado: new Date().toISOString(), estado: 'agendado', etapa: 'exportar' };

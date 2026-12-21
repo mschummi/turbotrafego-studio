@@ -278,7 +278,7 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
         <p class="small muted">Publica a versão final que está no Canva, com as tuas edições, e a legenda acima. Primeiro carrega em "Criar no Canva" e edita lá o que for preciso.</p>
         <div id="pub-aviso" class="err"></div>
         <div class="grid3">
-          <div><label>Página</label><select id="pub-page"></select></div>
+          <div><label>Página</label><select id="pub-page" onchange="ajustarPub()"></select></div>
           <div><label>Onde</label><div class="row" style="padding-top:6px"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" id="pub-ig" checked style="width:auto"> Instagram</label><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" id="pub-fb" checked style="width:auto"> Facebook</label></div></div>
           <div><label>Quando (vazio publica já)</label><input type="datetime-local" id="pub-quando"></div>
         </div>
@@ -369,12 +369,12 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
     </div>
     <div class="card">
       <h3>Instagram e Facebook</h3>
-      <div class="row"><button class="btn" onclick="ligarMeta()">Ligar ao Meta</button><span class="muted small" id="meta-estado"></span></div>
+      <div class="row"><button class="btn" onclick="ligarMeta()">Ligar ao Meta</button><button class="btn2" onclick="ligarIG()">Ligar Instagram sem Página</button><span class="muted small" id="meta-estado"></span></div>
       <div class="grid2" style="margin-top:6px">
         <div><label>Página do perfil TurboTráfego</label><select id="map-turbo" onchange="guardarMapa()"></select></div>
         <div><label>Página do perfil Pessoal</label><select id="map-pessoal" onchange="guardarMapa()"></select></div>
       </div>
-      <p class="muted small" style="margin-top:8px">Cada página de Facebook publica também no Instagram profissional que tem ligado.</p>
+      <p class="muted small" style="margin-top:8px">Cada página de Facebook publica também no Instagram profissional que tem ligado. "Ligar Instagram sem Página" serve para contas pessoais ligadas só a um perfil: publica apenas no Instagram.</p>
     </div>
     <div class="card">
       <h3>Backup</h3>
@@ -960,19 +960,22 @@ async function criarNoCanva(){
 // ════════════════════════════════════════════════════════════
 // META: PUBLICAR NO INSTAGRAM E FACEBOOK
 // ════════════════════════════════════════════════════════════
-let META={ligado:false,pages:[]};
+let META={ligado:false,pages:[],igDirect:[]};
+function ligarIG(){ if(!canvaURL()){ toast('Falta o Worker em Definições'); return; } location.href=`${canvaURL()}/igl/login?sid=${encodeURIComponent(canvaSid())}&return=${encodeURIComponent(location.origin+location.pathname)}`; }
 function ligarMeta(){ if(!canvaURL()){ toast('Falta o Worker em Definições'); return; } location.href=`${canvaURL()}/meta/login?sid=${encodeURIComponent(canvaSid())}&return=${encodeURIComponent(location.origin+location.pathname)}`; }
 async function carregarMeta(){
   if(!canvaURL()) return META;
-  try{ const r=await fetch(`${canvaURL()}/meta/accounts`,{headers:{'X-Sid':canvaSid()}}); META=await r.json(); }catch(e){ META={ligado:false,pages:[]}; }
-  META.pages=META.pages||[];
+  try{ const r=await fetch(`${canvaURL()}/meta/accounts`,{headers:{'X-Sid':canvaSid()}}); META=await r.json(); }catch(e){ META={ligado:false,pages:[],igDirect:[]}; }
+  META.pages=META.pages||[]; META.igDirect=META.igDirect||[];
   return META;
 }
-function opcoesPaginas(sel){ return '<option value="">Escolhe a página</option>'+META.pages.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}${p.ig?' + @'+esc(p.ig.username):' (sem Instagram)'}</option>`).join(''); }
+function opcoesPaginas(sel){ return '<option value="">Escolhe a página</option>'+META.pages.map(p=>`<option value="${esc(p.id)}" ${p.id===sel?'selected':''}>${esc(p.name)}${p.ig?' + @'+esc(p.ig.username):' (sem Instagram)'}</option>`).join('')+META.igDirect.map(a=>{ const v='ig:'+a.id; return `<option value="${esc(v)}" ${v===sel?'selected':''}>@${esc(a.username)} (só Instagram, sem Página)</option>`; }).join(''); }
+function paginaEscolhida(v){ if(String(v).startsWith('ig:')){ const a=META.igDirect.find(x=>'ig:'+x.id===v); return a?{id:v,name:'@'+a.username,ig:{username:a.username},direto:true}:null; } return META.pages.find(p=>p.id===v)||null; }
+function ajustarPub(){ const p=paginaEscolhida($('pub-page').value); const fb=$('pub-fb'); if(p&&p.direto){ fb.checked=false; fb.disabled=true; $('pub-ig').checked=true; } else fb.disabled=false; }
 async function renderMeta(){
   await carregarMeta();
   const el=$('meta-estado'); if(!el) return;
-  el.textContent = META.ligado ? `Ligado: ${META.pages.length} páginas` : 'Ainda não ligado';
+  el.textContent = META.ligado ? `Ligado: ${META.pages.length} páginas`+(META.igDirect.length?` e ${META.igDirect.length} conta(s) só Instagram`:'') : 'Ainda não ligado';
   DB.cfg.mapa=DB.cfg.mapa||{};
   $('map-turbo').innerHTML=opcoesPaginas(DB.cfg.mapa.turbo); $('map-pessoal').innerHTML=opcoesPaginas(DB.cfg.mapa.pessoal);
 }
@@ -980,7 +983,7 @@ function guardarMapa(){ DB.cfg.mapa={turbo:$('map-turbo').value,pessoal:$('map-p
 async function prepararPublicar(){
   await carregarMeta();
   const map=(DB.cfg.mapa||{})[DB.ativo]||'';
-  $('pub-page').innerHTML=opcoesPaginas(map);
+  $('pub-page').innerHTML=opcoesPaginas(map); ajustarPub();
   const av=$('pub-aviso'); av.textContent='';
   if(!META.ligado) av.textContent='Liga primeiro o Studio ao Meta em Definições.';
   else if(CR && (CR.formato==='post'||CR.formato==='carrossel')) av.textContent='Atenção: o Instagram não aceita 3:4 (1080x1440) por API. Para publicar daqui no Instagram usa Post 4:5 ou Carrossel 4:5. No Facebook o 3:4 passa.';
@@ -989,9 +992,9 @@ function tipoPublicacao(){ return CR.formato==='reel'?'reel':((CR.formato==='car
 function pedirAprovacao(){
   if(!CR) return;
   if(!CR.canvaId){ $('pub-msg').textContent='Primeiro carrega em "Criar no Canva" e edita lá a versão final.'; return; }
-  const page=META.pages.find(p=>p.id===$('pub-page').value);
+  const page=paginaEscolhida($('pub-page').value);
   if(!page){ $('pub-msg').textContent='Escolhe a página.'; return; }
-  const ig=$('pub-ig').checked && !!page.ig, fb=$('pub-fb').checked;
+  const ig=$('pub-ig').checked && !!page.ig, fb=$('pub-fb').checked && !page.direto;
   if(!ig&&!fb){ $('pub-msg').textContent='Escolhe Instagram, Facebook ou os dois.'; return; }
   const q=$('pub-quando').value; const quando=q?new Date(q):null;
   if(quando && quando<new Date()){ $('pub-msg').textContent='A data já passou.'; return; }

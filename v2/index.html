@@ -1159,6 +1159,8 @@ async function analisarComImagens(b64s, origem){
 async function analisarIdentidade(auto){
   const pid=(DB.cfg.mapa||{})[DB.ativo]; const st=$('id-estado');
   if(!pid){ if(!auto) toast('Escolhe primeiro a página deste perfil, ou usa "Analisar a partir de imagens"'); return false; }
+  const outro=DB.ativo==='turbo'?'pessoal':'turbo';
+  if(pid===(DB.cfg.mapa||{})[outro]){ if(st) st.textContent='A mesma página está nos dois perfis. Escolhe a página certa para este perfil ou usa "Analisar a partir de imagens".'; if(!auto) toast('Página repetida nos dois perfis'); return false; }
   try{
     if(st&&!auto) st.textContent='A ler o feed...';
     const r=await fetch(`${canvaURL()}/ig/media?page=${encodeURIComponent(pid)}`,{headers:{'X-Sid':canvaSid()}}); const d=await r.json();
@@ -1201,7 +1203,7 @@ async function renderMeta(){
   DB.cfg.mapa=DB.cfg.mapa||{};
   $('map-turbo').innerHTML=opcoesPaginas(DB.cfg.mapa.turbo); $('map-pessoal').innerHTML=opcoesPaginas(DB.cfg.mapa.pessoal);
 }
-function guardarMapa(){ DB.cfg.mapa={turbo:$('map-turbo').value,pessoal:$('map-pessoal').value}; guardarDB(); toast('Páginas guardadas'); }
+function guardarMapa(){ DB.cfg.mapa={turbo:$('map-turbo').value,pessoal:$('map-pessoal').value}; guardarDB(); const m=DB.cfg.mapa; toast(m.turbo&&m.turbo===m.pessoal?'Atenção: a mesma página nos dois perfis':'Páginas guardadas'); }
 async function prepararPublicar(){
   await carregarMeta();
   const map=(DB.cfg.mapa||{})[DB.ativo]||'';

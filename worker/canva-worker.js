@@ -265,6 +265,24 @@ async function metaRoutes(req, env, url, ctx) {
     await env.CANVA_KV.put('igl:' + st.sid, JSON.stringify(cur), { expirationTtl: 60 * 60 * 24 * 90 });
     return Response.redirect(st.ret + '#meta-ok', 302);
   }
+  if (url.pathname === '/ig/media') {
+    const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);
+    const pid = url.searchParams.get('page') || '';
+    let items = [];
+    if (pid.startsWith('ig:')) {
+      const a = await iglAccount(env, sid, pid.slice(3));
+      items = (await graphIG('/' + a.id + '/media', { fields: 'media_type,media_url,thumbnail_url', limit: '20', access_token: a.token })).data || [];
+    } else {
+      const m = JSON.parse(await env.CANVA_KV.get('meta:' + sid) || 'null');
+      const page = (m?.pages || []).find(p => p.id === pid);
+      if (!page?.ig) return json(env, { error: 'Esta página não tem Instagram ligado.' }, 400);
+      items = (await graph('/' + page.ig.id + '/media', { fields: 'media_type,media_url,thumbnail_url', limit: '20', access_token: page.token })).data || [];
+    }
+    const urls = items.map(i => i.media_type === 'VIDEO' ? i.thumbnail_url : i.media_url).filter(Boolean).slice(0, 8);
+    const images = [];
+    for (const u of urls) { const r = await fetch(u); if (!r.ok) continue; const buf = await r.arrayBuffer(); if (buf.byteLength > 1500000) continue; images.push(b64std(buf)); }
+    return json(env, { images });
+  }
   if (url.pathname === '/meta/accounts') {
     const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { ligado: false });
     const m = JSON.parse(await env.CANVA_KV.get('meta:' + sid) || 'null');

@@ -352,9 +352,16 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
         <label>Cabeçalho dos slides</label><input id="set-header" onchange="guardarVisual()">
         <div class="grid3">
           <div><label>Fundo</label><input id="set-bg" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
-          <div><label>Destaque</label><input id="set-ac" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+          <div><label>Palavra em destaque</label><input id="set-hl" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+          <div><label>Traço por cima do título</label><input id="set-ac" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+          <div><label>Caixa de legenda (Reels)</label><input id="set-cap" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
           <div><label>Fundo claro</label><input id="set-light" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+          <div><label>Letra dos títulos</label><select id="set-font" onchange="guardarVisual()"><option>Barlow Condensed</option><option>Montserrat</option><option>Chau Philomene One</option></select></div>
         </div>
+        <label>Identidade visual lida do Instagram</label>
+        <div class="row"><button class="btn" onclick="analisarIdentidade()">Analisar o Instagram ligado</button><label class="btn2" style="cursor:pointer">Analisar a partir de imagens<input type="file" accept="image/*" multiple hidden onchange="analisarImagens(this)"></label><span class="muted small" id="id-estado"></span></div>
+        <div class="item small" id="id-resumo" style="white-space:pre-wrap;margin-top:8px"></div>
+        <p class="muted small">Antes de criar, o Studio volta a ler o feed da página escolhida se a última análise tiver mais de 7 dias, e segue o que ler.</p>
         <label>CTA padrão</label><input id="set-cta" onchange="guardarVisual()">
         <label>Logótipo (PNG ou JPG)</label>
         <div class="row"><input type="file" accept="image/*" onchange="carregarLogo(this)" style="flex:1"><button class="btn3 danger" onclick="removerLogo()">Remover</button></div>
@@ -436,7 +443,7 @@ function perfilBase(tipo){
   };
   return {
     nome:'Miguel Conceição', handle:'@miguelconceicaobjj',
-    visual:{layout:'pessoal',bg:'#141414',ac:'#D4A017',hl:'#5B6CFF',light:'#F5F5F5',band:'#1E2024',font:'Barlow Condensed',fontW:'700',header:'MIGUEL CONCEIÇÃO',cta:'Envia-me mensagem e falamos',logo:''},
+    visual:{layout:'pessoal',bg:'#141414',ac:'#D4A017',hl:'#5B6CFF',cap:'#7B2FF7',light:'#F5F5F5',band:'#1E2024',font:'Barlow Condensed',fontW:'700',header:'MIGUEL CONCEIÇÃO',cta:'Envia-me mensagem e falamos',logo:''},
     cerebro:{quem_sou:'Miguel Conceição, empreendedor e empresário, CEO da TurboTráfego, criador de sistemas de aquisição de clientes. Orador e analista na equipa do Luciano Larrossa. Pratica jiu-jitsu.',com_quem_falo:'',objetivo:'',o_que_vendo:'Curso "Dono com IA", 8 semanas para pôr a IA a trabalhar no teu negócio.',o_que_partilho:'',voz:'',nunca_faco:'',ritmo:'',visual:'Fotografia escura e realista em cima, faixa escura em baixo com o título. Título em maiúsculas, condensado e bold, branco, centrado, com uma palavra-chave a azul violeta. Traço curto âmbar por cima do título. Legendas dos Reels em caixas roxas.'},
     posts:[], temas:['Claude e IA no dia a dia de um dono de negócio','Criar conteúdo com IA','Ferramentas de IA para pequenos negócios'],
     radar:[], radarData:'', ideias:[], agenda:[]
@@ -722,6 +729,7 @@ function setFormato(f,manter){
 async function gerarCarrossel(){
   const tema=$('cr-tema').value.trim(); if(!tema){ setErr('cr-err','Escreve o tema.'); return; }
   setErr('cr-err',''); setLoad('cr-load',true); $('btn-cr').disabled=true;
+  try{ await garantirIdentidade(); }catch(e){}
   const n=(FMT==='carrossel'||FMT==='carrossel45')?+$('cr-n').value:1;
   const ratio = FMT==='reel'?'9:16 vertical':FMT==='post45'?'4:5 vertical':'3:4 vertical';
   const regraImg = `prompt em inglês para Higgsfield, ${ratio}, fotografia realista, ambiente escuro e moody, absolutamente sem texto, letras, números, logótipos ou ecrãs legíveis`;
@@ -849,8 +857,11 @@ async function desenharSlide(ctx,i,opts={}){
     ctx.font=bodyFont(40); const bodyFit=(s.texto||'').trim()?fitRich(ctx,s.texto,bodyFont,W-2*M,300,40,30,1.35,false):null;
     const need = 70+tt.h+(bodyFit?36+bodyFit.h:0)+110;
     const bandY = Math.min(H*0.66, H-base-need);
-    if(img){ const sc=Math.max(W/img.width,bandY/img.height); const iw=img.width*sc, ih=img.height*sc; ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,bandY); ctx.clip(); ctx.drawImage(img,(W-iw)/2,(bandY-ih)/2,iw,ih); ctx.restore(); }
-    ctx.fillStyle=claro?v.light:(v.band||'#1E2024'); ctx.fillRect(0,bandY,W,H-bandY);
+    const grad = !!img && !claro && v.layoutNota!=='foto-e-faixa';
+    if(grad){ const sc=Math.max(W/img.width,H/img.height); const iw=img.width*sc, ih=img.height*sc; ctx.drawImage(img,(W-iw)/2,(H-ih)/2,iw,ih);
+      const g0=Math.max(0,bandY-220), g=ctx.createLinearGradient(0,g0,0,H); g.addColorStop(0,'rgba(10,10,14,0)'); g.addColorStop(0.4,'rgba(10,10,14,0.86)'); g.addColorStop(1,'rgba(10,10,14,0.96)'); ctx.fillStyle=g; ctx.fillRect(0,g0,W,H-g0); }
+    else { if(img){ const sc=Math.max(W/img.width,bandY/img.height); const iw=img.width*sc, ih=img.height*sc; ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,bandY); ctx.clip(); ctx.drawImage(img,(W-iw)/2,(bandY-ih)/2,iw,ih); ctx.restore(); }
+      ctx.fillStyle=claro?v.light:(v.band||'#1E2024'); ctx.fillRect(0,bandY,W,H-bandY); }
     ctx.fillStyle=v.ac; ctx.fillRect(M,bandY+34,150,6);
     let y=bandY+74;
     ctx.font=titleFont(tt.size); if(!semTexto) drawRich(ctx,tt,M,y,W-2*M,'center',1.02,fg,v.hl,false);
@@ -956,6 +967,48 @@ async function criarNoCanva(){
   btn.disabled=false; btn.textContent='Criar no Canva (editável)';
 }
 
+
+
+// ════════════════════════════════════════════════════════════
+// IDENTIDADE VISUAL LIDA DO INSTAGRAM
+// ════════════════════════════════════════════════════════════
+const IDENT_PEDIDO = `Devolve APENAS JSON válido, sem texto à volta:
+{"bg":"#RRGGBB cor de fundo dominante dos criativos","hl":"#RRGGBB cor da palavra-chave destacada nos títulos","ac":"#RRGGBB cor do traço ou elemento gráfico pequeno que se repete","cap":"#RRGGBB cor das caixas de legenda dos Reels, ou string vazia se não houver","light":"#RRGGBB fundo claro se existir, senão #F5F5F5","font":"uma destas três, a mais parecida com os títulos: Barlow Condensed, Montserrat, Chau Philomene One","fontW":"400, 700 ou 800","layout":"foto-total-gradiente ou foto-e-faixa","resumo":"4 a 6 frases em português de Portugal, sem travessões: tipo de fotografia, composição, posição e tamanho do título, como destaca palavras, elementos gráficos que se repetem, legendas dos Reels, o que nunca aparece"}`;
+async function analisarComImagens(b64s, origem){
+  const sys='És diretor de arte. Analisas imagens de um feed de Instagram e extrais a identidade visual com rigor. Mede as cores a partir do que vês e não inventes nada que não esteja nas imagens.';
+  const content=[...b64s.map(d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}})),{type:'text',text:`Estas são imagens recentes do Instagram ${P().handle}. ${IDENT_PEDIDO}`}];
+  const j=limpaObj(extrairJSON(await callAPI(sys,content,{maxTokens:1200})));
+  const v=P().visual, hex=x=>/^#[0-9a-f]{6}$/i.test(x||'');
+  ['bg','ac','hl','cap','light'].forEach(k=>{ if(hex(j[k])) v[k]=j[k]; });
+  if(['Barlow Condensed','Montserrat','Chau Philomene One'].includes(j.font)) v.font=j.font;
+  if(['400','700','800'].includes(String(j.fontW))) v.fontW=String(j.fontW);
+  if(j.layout) v.layoutNota=j.layout;
+  if(j.resumo) P().cerebro.visual=j.resumo;
+  v.analisadoEm=Date.now(); v.analisadoDe=origem;
+  guardarDB(); aplicarPerfil(); if(VIEW==='definicoes') renderDef();
+}
+async function analisarIdentidade(auto){
+  const pid=(DB.cfg.mapa||{})[DB.ativo]; const st=$('id-estado');
+  if(!pid){ if(!auto) toast('Escolhe primeiro a página deste perfil, ou usa "Analisar a partir de imagens"'); return false; }
+  try{
+    if(st&&!auto) st.textContent='A ler o feed...';
+    const r=await fetch(`${canvaURL()}/ig/media?page=${encodeURIComponent(pid)}`,{headers:{'X-Sid':canvaSid()}}); const d=await r.json();
+    if(!d.images||!d.images.length) throw new Error(d.error||'Sem imagens no feed');
+    await analisarComImagens(d.images,'feed do Instagram ligado'); if(!auto) toast('Identidade analisada'); return true;
+  }catch(e){ if(st) st.textContent='Erro: '+e.message; return false; }
+}
+function reduzirImagem(f){ return new Promise((ok,ko)=>{ const im=new Image(); im.onload=()=>{ const s=Math.min(1,1000/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext('2d').drawImage(im,0,0,c.width,c.height); ok(c.toDataURL('image/jpeg',0.8).split(',')[1]); }; im.onerror=ko; im.src=URL.createObjectURL(f); }); }
+async function analisarImagens(inp){
+  const fs=[...inp.files].slice(0,8); if(!fs.length) return; const st=$('id-estado'); st.textContent='A analisar...';
+  try{ await analisarComImagens(await Promise.all(fs.map(reduzirImagem)),'imagens carregadas'); toast('Identidade analisada'); }catch(e){ st.textContent='Erro: '+e.message; }
+  inp.value='';
+}
+let AVISOU_IDENT=false;
+async function garantirIdentidade(){
+  const v=P().visual; const velho=!v.analisadoEm||Date.now()-v.analisadoEm>7*86400000;
+  if(velho && (DB.cfg.mapa||{})[DB.ativo] && canvaURL()) await analisarIdentidade(true);
+  if(!P().visual.analisadoEm && !AVISOU_IDENT){ AVISOU_IDENT=true; toast('Identidade ainda não analisada. Em Definições, usa "Analisar a partir de imagens" ou liga a página.'); }
+}
 
 // ════════════════════════════════════════════════════════════
 // META: PUBLICAR NO INSTAGRAM E FACEBOOK
@@ -1218,7 +1271,9 @@ function renderDef(){
   const v=P().visual;
   $('set-key').value=getKey(); $('set-model').value=DB.cfg.model; $('set-proxy').value=DB.cfg.proxy;
   $('set-nome').value=P().nome; $('set-handle').value=P().handle; $('set-header').value=v.header;
-  $('set-bg').value=v.bg; $('set-ac').value=v.ac; $('set-light').value=v.light; $('set-cta').value=v.cta;
+  $('set-bg').value=v.bg; $('set-ac').value=v.ac; $('set-hl').value=v.hl||'#5B6CFF'; $('set-cap').value=v.cap||'#7B2FF7'; $('set-light').value=v.light; $('set-cta').value=v.cta; $('set-font').value=v.font||'Barlow Condensed';
+  $('id-estado').textContent = v.analisadoEm ? 'Analisado a '+new Date(v.analisadoEm).toLocaleDateString('pt-PT')+' ('+(v.analisadoDe||'')+')' : 'Ainda não analisado';
+  $('id-resumo').textContent = P().cerebro.visual||'';
   const kb=Math.round(new Blob([localStorage.getItem(LS_KEY)||'']).size/1024);
   $('set-canva').value=DB.cfg.canva||''; estadoCanva();
   $('bk-info').textContent=`Ocupação atual: ${kb} KB (o browser aguenta cerca de 5000 KB).`;
@@ -1227,7 +1282,7 @@ function guardarKey(){ const k=$('set-key').value.trim(); if(k&&!k.startsWith('s
 function guardarCfg(){ DB.cfg.model=$('set-model').value.trim()||'claude-sonnet-4-6'; DB.cfg.proxy=$('set-proxy').value.trim(); guardarDB(); toast('Guardado'); }
 function guardarVisual(){
   const p=P(); p.nome=$('set-nome').value; p.handle=$('set-handle').value;
-  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,light:$('set-light').value,cta:$('set-cta').value});
+  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,hl:$('set-hl').value,cap:$('set-cap').value,light:$('set-light').value,cta:$('set-cta').value,font:$('set-font').value});
   guardarDB(); aplicarPerfil(); toast('Identidade guardada');
 }
 function carregarLogo(inp){

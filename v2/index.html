@@ -421,7 +421,7 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
     <div class="card">
       <h3>Backup</h3>
       <div class="row">
-        <button class="btn" onclick="exportarBackup()">Descarregar backup (.json)</button>
+        <button class="btn" onclick="exportarBackup()">Descarregar backup completo (.json)</button>
         <button class="btn2" onclick="document.getElementById('imp-bk').click()">Restaurar backup</button>
         <input type="file" id="imp-bk" accept=".json" style="display:none" onchange="importarBackup(this)">
       </div>
@@ -1630,10 +1630,27 @@ function carregarLogo(inp){
   im.src=URL.createObjectURL(f);
 }
 function removerLogo(){ P().visual.logo=''; guardarDB(); aplicarPerfil(); }
-function exportarBackup(){ baixar(`turbotrafego-studio-backup-${hojeISO()}.json`, new Blob([JSON.stringify(DB,null,1)],{type:'application/json'})); }
+async function idbTodos(){ const d=await idb(); return new Promise((ok,ko)=>{ const out={}; const t=d.transaction('i'); const st=t.objectStore('i'); const q=st.openCursor(); q.onsuccess=()=>{ const c=q.result; if(c){ out[c.key]=c.value; c.continue(); } else ok(out); }; q.onerror=()=>ko(q.error); }); }
+function blobParaTexto(b){ return new Promise((ok,ko)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>ko(r.error); r.readAsDataURL(b); }); }
+async function textoParaBlob(u){ return (await fetch(u)).blob(); }
+async function exportarBackup(){
+  try{ toast('A preparar o backup completo...');
+    const im=await idbTodos(), imgs={}; for(const k in im){ const v=im[k]; imgs[k]=(v instanceof Blob)?{__blob:await blobParaTexto(v)}:v; }
+    const ls={}; ['tt_api_key','tt_canva_sid'].forEach(k=>{ const v=localStorage.getItem(k); if(v) ls[k]=v; });
+    const out={versao:2,criado:new Date().toISOString(),DB,ls,imgs};
+    baixar(`turbotrafego-studio-backup-completo-${hojeISO()}.json`, new Blob([JSON.stringify(out)],{type:'application/json'}));
+    toast('Backup completo descarregado ('+Object.keys(imgs).length+' imagens). Guarda o ficheiro em privado, tem as tuas chaves.');
+  }catch(e){ toast('Falhou o backup: '+(e.message||e)); }
+}
 function importarBackup(inp){
   const f=inp.files[0]; if(!f) return;
-  const rd=new FileReader(); rd.onload=()=>{ try{ const d=JSON.parse(rd.result); if(!d.perfis) throw 0; if(!confirm('Substituir todos os dados deste browser pelo backup?')) return; DB=d; guardarDB(); aplicarPerfil(); go('hoje'); toast('Backup restaurado'); }catch(e){ toast('Backup inválido'); } inp.value=''; };
+  const rd=new FileReader(); rd.onload=async()=>{ try{ const d=JSON.parse(rd.result); const completo=d.versao===2&&d.DB&&d.DB.perfis; const novo=completo?d.DB:d; if(!novo.perfis) throw 0;
+      if(!confirm(completo?'Substituir todos os dados deste browser (perfis, fotos, imagens e ligações) pelo backup completo?':'Substituir todos os dados deste browser pelo backup?')) { inp.value=''; return; }
+      DB=novo; guardarDB();
+      if(completo){ for(const k in (d.ls||{})) localStorage.setItem(k,d.ls[k]); let n=0; for(const k in (d.imgs||{})){ const v=d.imgs[k]; await idbSet(k,(v&&v.__blob)?await textoParaBlob(v.__blob):v); n++; } toast('Backup completo restaurado ('+n+' imagens)'); }
+      else toast('Backup restaurado (só dados, sem imagens)');
+      aplicarPerfil(); renderFotos&&renderFotos(); go('hoje');
+    }catch(e){ toast('Backup inválido'); } inp.value=''; };
   rd.readAsText(f);
 }
 

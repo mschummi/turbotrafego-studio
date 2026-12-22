@@ -365,6 +365,26 @@ async function pesquisarTemas(env, sid, perfil, cfg) {
   } catch (e) { erro = String(e.message || e).slice(0, 200); }
   await env.CANVA_KV.put(chave, JSON.stringify({ data: hoje, em: new Date().toISOString(), temas, erro }), { expirationTtl: 60 * 60 * 24 * 3 });
 }
+async function pesquisarSons(env, sid, forcar) {
+  const chave = 'sons:' + sid;
+  if (!forcar) { const c = JSON.parse(await env.CANVA_KV.get(chave) || 'null'); if (c) return c; }
+  if (!env.ANTHROPIC_API_KEY) return { erro: 'Falta o Secret ANTHROPIC_API_KEY no Worker.', sons: [] };
+  const hoje = lisboaAgora().data;
+  const pedido = 'Hoje é ' + hoje + '. Pesquisa na web quais são os áudios e músicas em tendência AGORA nos Reels do Instagram em Portugal (esta semana). Usa só o que encontrares em fontes datadas desta semana ou do último mês. Não inventes nomes. Se não encontrares com fontes, devolve []. Responde APENAS com um array JSON de até 8 itens no formato [{"nome":"...","artista":"...","nota":"uma frase curta sobre o tipo de Reel em que está a ser usado"}]. Sem travessões.';
+  let sons = [], erro = '';
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-6', max_tokens: 2000, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }], messages: [{ role: 'user', content: pedido }] }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error((d.error && d.error.message) || ('API ' + r.status));
+    const txt = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
+    const a = txt.indexOf('['), b = txt.lastIndexOf(']');
+    if (a >= 0 && b > a) sons = JSON.parse(txt.slice(a, b + 1)).slice(0, 8).map(x => ({ nome: String(x.nome || '').replace(/[—–]/g, ',').slice(0, 120), artista: String(x.artista || '').replace(/[—–]/g, ',').slice(0, 120), nota: String(x.nota || '').replace(/[—–]/g, ',').slice(0, 200) })).filter(x => x.nome);
+  } catch (e) { erro = String(e.message || e).slice(0, 200); }
+  const out = { data: hoje, sons, erro };
+  if (!erro) await env.CANVA_KV.put(chave, JSON.stringify(out), { expirationTtl: 60 * 60 * 12 });
+  return out;
+}
 async function correrAuto(env) {
   const { data, hm } = lisboaAgora();
   const list = await env.CANVA_KV.list({ prefix: 'auto:' });
@@ -380,6 +400,7 @@ async function autoRoutes(req, env, url, ctx) {
   if (!url.pathname.startsWith('/auto/')) return null;
   const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);
   const perfil = (url.searchParams.get('perfil') || '').replace(/[^a-z]/g, '').slice(0, 12);
+  if (url.pathname === '/auto/sons') return json(env, await pesquisarSons(env, sid, url.searchParams.get('refresh') === '1'));
   if (url.pathname === '/auto/estado') {
     if (!perfil) return json(env, { error: 'Falta o perfil' }, 400);
     const cfg = JSON.parse(await env.CANVA_KV.get('auto:' + sid + ':' + perfil) || 'null') || { ativo: false, hora: '08:00', foco: '' };

@@ -282,7 +282,13 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
         <p class="muted small" style="margin-top:8px" id="canva-msg">Criar no Canva envia o carrossel para a tua conta com os títulos e textos editáveis e abre o design. Sem ligação ao Canva, descarrega o PPTX e importa-o no Canva. Para destacar uma palavra, escreve-a entre asteriscos: A tua *ambição*.</p>
       </div>
       <div class="slides" id="cr-slides"></div>
-      <div class="card" id="cr-reel-extra" style="margin-top:14px;display:none"><h3>Reel</h3><p class="small muted">A primeira página é a capa. As outras são os textos no ecrã de cada bloco. No Canva, larga o teu vídeo ou o b-roll do Higgsfield em cada página e exporta como vídeo MP4.</p><div class="row" style="margin-top:8px"><button class="btn2" onclick="baixarSRT()">Legendas .srt</button><button class="btn2" onclick="copiar(CR.roteiro||'')">Copiar roteiro</button></div></div>
+      <div class="card" id="cr-reel-extra" style="margin-top:14px;display:none"><h3>Reel</h3><p class="small muted">A primeira página é a capa. As outras são os textos no ecrã de cada bloco. No Canva, larga o teu vídeo ou o b-roll do Higgsfield em cada página e exporta como vídeo MP4.</p><div class="row" style="margin-top:8px"><button class="btn2" onclick="baixarSRT()">Legendas .srt</button><button class="btn2" onclick="copiar(CR.roteiro||'')">Copiar roteiro</button></div>
+        <h3 style="margin-top:16px">Música</h3>
+        <p class="small muted">A música licenciada em tendência do Instagram só se junta dentro da app, ao publicar o Reel. Aqui vês os sons que estão a bombar para escolheres e o Studio regista a sugestão no roteiro. Se tiveres uma faixa com licença própria, podes juntá-la ao vídeo.</p>
+        <div class="row" style="margin-top:8px"><button class="btn2" onclick="sonsCarregar(false)">Ver sons em tendência</button><button class="btn3" onclick="sonsCarregar(true)">Atualizar</button></div>
+        <div id="cr-sons" style="margin-top:8px"></div>
+        <div class="row" style="margin-top:10px"><label class="btn2" style="cursor:pointer">Juntar a minha faixa de áudio (com licença)<input type="file" accept="audio/*" hidden onchange="guardarFaixa(this)"></label><button class="btn3 danger" onclick="removerFaixa()">Remover faixa</button></div>
+        <div id="cr-faixa" class="small muted" style="margin-top:6px"></div></div>
       <div class="card" style="margin-top:14px"><h3>Legenda</h3><textarea id="cr-legenda" rows="6"></textarea><div class="row" style="margin-top:8px"><button class="btn2" onclick="copiar(document.getElementById('cr-legenda').value)">Copiar legenda</button></div></div>
       <div class="card" style="margin-top:14px;border-color:var(--gold)">
         <h3>Aprovar e publicar</h3>
@@ -377,6 +383,7 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
           <div><label>Traço por cima do título</label><input id="set-ac" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
           <div><label>Caixa de legenda (Reels)</label><input id="set-cap" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
           <div><label>Fundo claro</label><input id="set-light" type="color" onchange="guardarVisual()" style="height:40px;padding:3px"></div>
+          <div><label>Contraste do texto sobre fotos</label><select id="set-contraste" onchange="guardarVisual()"><option value="leve">Ligeiro</option><option value="medio">Médio</option><option value="forte">Forte</option></select></div>
           <div><label>Letra dos títulos</label><select id="set-font" onchange="guardarVisual()"><option>Barlow Condensed</option><option>Montserrat</option><option>Chau Philomene One</option></select></div>
         </div>
         <label>Identidade visual lida do Instagram</label>
@@ -812,7 +819,7 @@ function baixarSRT(){
 function mostrarCarrossel(){
   setFormato(CR.formato||FMT,true);
   $('cr-out').style.display='block';
-  $('cr-reel-extra').style.display=CR.formato==='reel'?'block':'none';
+  $('cr-reel-extra').style.display=CR.formato==='reel'?'block':'none'; renderFaixa();
   prepararPublicar();
   $('cr-legenda').value=CR.legenda||'';
   $('cr-slides').innerHTML=CR.slides.map((s,i)=>`
@@ -919,10 +926,12 @@ async function desenharSlide(ctx,i,opts={}){
   ctx.shadowColor='transparent';
   const tt=fitRich(ctx,s.titulo,titleFont,W-2*M,capa?520:400,capa?104:88,52,1.08,true);
   let y=((FMT==='carrossel'||FMT==='carrossel45')?222:150)+topo;
+  const bp=(s.texto||'').trim()?fitRich(ctx,s.texto,bodyFont,W-2*M-40,H-(y+tt.h+44)-240-base,44,30,1.38,false):null;
+  if(img){ const nv=v.contraste||'leve'; scrimTexto(ctx,y-30,y+tt.h+(bp?44+bp.h:0)+30,nv); scrimTexto(ctx,H-base-150,H-base-50,nv,true); ctx.shadowColor='transparent'; }
   ctx.font=titleFont(tt.size); if(!semTexto) drawRich(ctx,tt,M,y,W-2*M,'center',1.08,img?'#FFFFFF':fg,v.hl,!!img);
   addBox('title',s.titulo,tt,M,y,W-2*M,'center',1.08,img?'#FFFFFF':fg,v.font,v.fontW); y+=tt.h;
   if((s.texto||'').trim()){
-    y+=44; const b=fitRich(ctx,s.texto,bodyFont,W-2*M-40,H-y-240-base,44,30,1.38,false);
+    y+=44; const b=bp;
     ctx.font=bodyFont(b.size); if(!semTexto) drawRich(ctx,b,M+20,y,W-2*M-40,'center',1.38,img?'#F5F5F5':bodyCol,v.hl,!!img);
     addBox('body',s.texto,b,M+20,y,W-2*M-40,'center',1.38,img?'#F5F5F5':bodyCol,'DM Sans','400');
   }
@@ -933,6 +942,14 @@ async function desenharSlide(ctx,i,opts={}){
   if(logo){ const lx=cx-hw/2-56; ctx.save(); ctx.shadowColor='transparent'; ctx.beginPath(); ctx.arc(lx+20,H-base-96+14,22,0,Math.PI*2); ctx.clip(); ctx.drawImage(logo,lx-2,H-base-96-8,44,44); ctx.restore(); }
   ctx.fillText(hd,cx,H-base-96); ctx.textAlign='left'; ctx.shadowColor='transparent';
   return boxes;
+}
+function scrimTexto(ctx,y0,y1,niv,semGlobal){
+  const m={leve:[0.10,0.40],medio:[0.18,0.56],forte:[0.26,0.72]}[niv]||[0.10,0.40];
+  ctx.save(); ctx.shadowColor='transparent';
+  if(!semGlobal){ ctx.fillStyle='rgba(0,0,0,'+m[0]+')'; ctx.fillRect(0,0,W,H); }
+  const a=Math.max(0,y0-160), b=Math.min(H,y1+160), d=Math.max(1,b-a), p1=Math.min(1,Math.max(0,(y0-a)/d)), p2=Math.min(1,Math.max(p1,(y1-a)/d));
+  const g=ctx.createLinearGradient(0,a,0,b); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(p1,'rgba(0,0,0,'+m[1]+')'); g.addColorStop(p2,'rgba(0,0,0,'+m[1]+')'); g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,a,W,b-a); ctx.restore();
 }
 function halo(ctx,on){ if(on){ ctx.shadowColor='rgba(0,0,0,0.8)'; ctx.shadowBlur=30; ctx.shadowOffsetX=0; ctx.shadowOffsetY=0; } else ctx.shadowColor='transparent'; }
 async function renderSlide(i){ const cv=$('cv-'+i); if(!cv) return; await desenharSlide(cv.getContext('2d'),i); }
@@ -1111,8 +1128,25 @@ async function baixarZipCriativo(id){
   if(reel){ z.file('roteiro.txt',cr.roteiro||''); z.file(`${base}.srt`,srtDe(cr)); }
   baixar(`${base}.zip`,await z.generateAsync({type:'blob'}));
 }
+const MUS_TAG='MÚSICA SUGERIDA (juntar na app do Instagram): ';
+async function sonsCarregar(forcar){
+  const el=$('cr-sons'); if(!canvaURL()){ el.innerHTML='<p class="err">Falta o endereço do Worker em Definições.</p>'; return; }
+  el.innerHTML='<p class="small muted">A pesquisar os sons em tendência em Portugal...</p>';
+  try{ const d=await autoFetch('/auto/sons'+(forcar?'?refresh=1':'')); const l=d.sons||[];
+    if(d.erro&&!l.length){ el.innerHTML='<p class="err">'+esc(d.erro)+'</p>'; return; }
+    window._sons=l;
+    el.innerHTML=(l.length?l.map((x,i)=>`<div class="item small"><b>${esc(x.nome)}</b>${x.artista?' · '+esc(x.artista):''}<br><span class="muted">${esc(x.nota||'')}</span><div class="row" style="margin-top:6px"><button class="btn3" onclick="usarSom(${i})">Usar no roteiro</button></div></div>`).join(''):'<p class="small muted">Não encontrei sons com fontes fiáveis. Abre o Reels no Instagram e escolhe um da lista Em alta (seta ao lado do nome).</p>')+'<p class="small muted">Confirma sempre na app do Instagram se o som está disponível para a tua conta antes de publicar. Em contas profissionais, parte do catálogo comercial não está disponível.</p>';
+  }catch(e){ el.innerHTML='<p class="err">'+esc(e.message)+'</p>'; }
+}
+function usarSom(i){ const x=(window._sons||[])[i]; if(!x||!CR) return; const lin=MUS_TAG+x.nome+(x.artista?' de '+x.artista:'');
+  CR.roteiro=(CR.roteiro||'').split('\n').filter(l=>!l.startsWith(MUS_TAG)).concat(lin).join('\n').trim(); toast('Som registado no roteiro'); try{ guardarCriativo(true); }catch(e){} }
+async function guardarFaixa(inp){ const f=inp.files[0]; inp.value=''; if(!f) return; if(f.size>40*1024*1024){ toast('Ficheiro de áudio demasiado grande (máx. 40 MB)'); return; }
+  await idbSet('faixa:'+DB.ativo,f); P().visual.faixaNome=f.name; guardarDB(); renderFaixa(); toast('Faixa guardada. Entra no próximo vídeo do Reel.'); }
+async function removerFaixa(){ await idbDel('faixa:'+DB.ativo); delete P().visual.faixaNome; guardarDB(); renderFaixa(); }
+function renderFaixa(){ const e=$('cr-faixa'); if(e) e.textContent=P().visual.faixaNome?('Faixa a juntar ao vídeo: '+P().visual.faixaNome+'. Usa só música de que tenhas licença.'):'Sem faixa. O vídeo sai sem áudio.'; }
 async function baixarVideoReel(id){
-  const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+  const faixa=await idbGet('faixa:'+DB.ativo).catch(()=>null);
+  const mime=(faixa?['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus']:[]).concat(['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm']).find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
   if(!mime){ toast('Este browser não grava vídeo. Usa o ZIP e monta no CapCut ou no Canva.'); return; }
   const cr=await criativoCompleto(id); if(!cr) return;
   const blobs=await renderBlobsCriativo(cr); const frames=[]; for(const b of blobs) frames.push(await createImageBitmap(b));
@@ -1120,13 +1154,16 @@ async function baixarVideoReel(id){
   toast('A gravar o vídeo, cerca de '+Math.round(durs.reduce((a,b)=>a+b,0))+' s. Não mudes de separador.');
   const cv=document.createElement('canvas'); cv.width=cr.w; cv.height=cr.h; const ctx=cv.getContext('2d');
   ctx.drawImage(frames[0],0,0);
-  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mime,videoBitsPerSecond:6000000}); const parts=[];
+  const stream=cv.captureStream(30); let ac=null, src=null; const total=durs.reduce((a,b)=>a+b,0);
+  if(faixa){ try{ ac=new (window.AudioContext||window.webkitAudioContext)(); const buf=await ac.decodeAudioData(await faixa.arrayBuffer()); const dest=ac.createMediaStreamDestination(); const gn=ac.createGain(); src=ac.createBufferSource(); src.buffer=buf; src.loop=buf.duration<total; src.connect(gn); gn.connect(dest);
+      const t0=ac.currentTime; gn.gain.setValueAtTime(1,t0); gn.gain.setValueAtTime(1,t0+Math.max(0,total-1)); gn.gain.linearRampToValueAtTime(0,t0+total); dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t)); }catch(e){ ac=null; src=null; toast('Não consegui usar a faixa de áudio. O vídeo sai sem música.'); } }
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6000000}); const parts=[];
   rec.ondataavailable=e=>{ if(e.data.size) parts.push(e.data); };
-  const fim=new Promise(r=>rec.onstop=r); rec.start(250);
+  const fim=new Promise(r=>rec.onstop=r); rec.start(250); if(src) src.start();
   for(let i=0;i<frames.length;i++){ const ate=performance.now()+durs[i]*1000; while(performance.now()<ate){ ctx.drawImage(frames[i],0,0); await new Promise(r=>setTimeout(r,80)); } }
-  rec.stop(); await fim;
+  rec.stop(); await fim; if(src){ try{ src.stop(); }catch(e){} } if(ac){ try{ ac.close(); }catch(e){} }
   const mp4=mime.includes('mp4'); baixar(`${slug(cr.titulo)}.${mp4?'mp4':'webm'}`,new Blob(parts,{type:mp4?'video/mp4':'video/webm'}));
-  toast(mp4?'Vídeo pronto (sem áudio, junta a música na app)':'Vídeo em WebM. O Instagram pede MP4, converte antes de subir.');
+  toast(src?'Vídeo pronto com a tua faixa. Para música em tendência, junta o som na app do Instagram.':mp4?'Vídeo pronto (sem áudio, junta a música em tendência na app do Instagram)':'Vídeo em WebM. O Instagram pede MP4, converte antes de subir.');
 }
 
 
@@ -1290,7 +1327,7 @@ function autoPedirConfirmacao(){
   const rot={carrossel45:'Carrossel 4:5',post45:'Estático 4:5',reel:'Reel'}[a.tipo];
   abrirModal(`<h3>Confirmar criação e agendamento</h3><p style="margin-top:8px"><b>Onde:</b> ${esc(onde)}</p><p><b>Tipo:</b> ${esc(rot)}</p>
     ${pl.itens.map(x=>`<div class="item small"><b>${esc(x.quando.toLocaleString('pt-PT'))}</b><br>${esc(x.tema.titulo)}</div>`).join('')}
-    <p class="small muted">As legendas e os criativos são feitos agora. Cada publicação vai para a fila e sai sozinha à hora indicada. Podes cancelar em Publicações agendadas.</p>
+    <p class="small muted">${a.tipo==='reel'?'<p class="small"><b>Atenção:</b> o Instagram não deixa juntar músicas do catálogo por agendamento. Estes Reels saem sem música em tendência. Se queres o som em alta, descarrega o vídeo e publica na app.</p>':''}<p class="small muted">As legendas e os criativos são feitos agora. Cada publicação vai para a fila e sai sozinha à hora indicada. Podes cancelar em Publicações agendadas.</p>
     <div class="row" style="margin-top:12px"><button class="btn" onclick="autoExecutar(${ig},${fb})">Confirmo, criar e agendar</button><button class="btn2" onclick="fecharModal()">Cancelar</button></div>`);
 }
 async function autoExecutar(ig,fb){
@@ -1573,7 +1610,7 @@ function renderDef(){
   const v=P().visual;
   $('set-key').value=getKey(); $('set-model').value=DB.cfg.model; $('set-proxy').value=DB.cfg.proxy;
   renderFotos(); $('set-nome').value=P().nome; $('set-handle').value=P().handle; $('set-header').value=v.header;
-  $('set-bg').value=v.bg; $('set-ac').value=v.ac; $('set-hl').value=v.hl||'#5B6CFF'; $('set-cap').value=v.cap||'#7B2FF7'; $('set-light').value=v.light; $('set-cta').value=v.cta; $('set-font').value=v.font||'Barlow Condensed';
+  $('set-bg').value=v.bg; $('set-ac').value=v.ac; $('set-hl').value=v.hl||'#5B6CFF'; $('set-cap').value=v.cap||'#7B2FF7'; $('set-light').value=v.light; $('set-contraste').value=v.contraste||'leve'; $('set-cta').value=v.cta; $('set-font').value=v.font||'Barlow Condensed';
   $('id-estado').textContent = v.analisadoEm ? 'Analisado a '+new Date(v.analisadoEm).toLocaleDateString('pt-PT')+' ('+(v.analisadoDe||'')+')' : 'Ainda não analisado';
   $('id-resumo').textContent = P().cerebro.visual||'';
   const kb=Math.round(new Blob([localStorage.getItem(LS_KEY)||'']).size/1024);
@@ -1584,7 +1621,7 @@ function guardarKey(){ const k=$('set-key').value.trim(); if(k&&!k.startsWith('s
 function guardarCfg(){ DB.cfg.model=$('set-model').value.trim()||'claude-sonnet-4-6'; DB.cfg.proxy=$('set-proxy').value.trim(); guardarDB(); toast('Guardado'); }
 function guardarVisual(){
   const p=P(); p.nome=$('set-nome').value; p.handle=$('set-handle').value;
-  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,hl:$('set-hl').value,cap:$('set-cap').value,light:$('set-light').value,cta:$('set-cta').value,font:$('set-font').value});
+  Object.assign(p.visual,{header:$('set-header').value,bg:$('set-bg').value,ac:$('set-ac').value,hl:$('set-hl').value,cap:$('set-cap').value,light:$('set-light').value,contraste:$('set-contraste').value,cta:$('set-cta').value,font:$('set-font').value});
   guardarDB(); aplicarPerfil(); toast('Identidade guardada');
 }
 function carregarLogo(inp){

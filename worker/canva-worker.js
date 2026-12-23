@@ -396,6 +396,43 @@ async function correrAuto(env) {
     await pesquisarTemas(env, sid, perfil, cfg);
   }
 }
+
+// ---------- Referências do Instagram (melhor esforço) ----------
+function metaDe(html, nome) {
+  const re = new RegExp('<meta[^>]+(?:property|name)=["\']' + nome + '["\'][^>]*content=["\']([^"\']*)["\']', 'i');
+  const re2 = new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + nome + '["\']', 'i');
+  const m = html.match(re) || html.match(re2);
+  return m ? m[1].replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))) : '';
+}
+async function refRoutes(req, env, url) {
+  if (!url.pathname.startsWith('/ref/')) return null;
+  const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);
+  if (url.pathname === '/ref/ig') {
+    let u; try { u = new URL(url.searchParams.get('url') || ''); } catch (e) { return json(env, { ok: false, erro: 'Ligação inválida' }, 400); }
+    const okHost = u.protocol === 'https:' && /(^|\.)instagram\.com$/.test(u.hostname);
+    const okPath = /^\/(?:[^/]+\/)?(p|reel|reels|tv)\/[A-Za-z0-9_-]+/.test(u.pathname);
+    if (!okHost || !okPath) return json(env, { ok: false, erro: 'Só aceito ligações de posts, carrosséis ou Reels do Instagram.' }, 400);
+    u.search = '';
+    try {
+      const r = await fetch(u.toString(), { headers: { 'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'Accept-Language': 'pt-PT,pt;q=0.9,en;q=0.5' }, redirect: 'follow' });
+      const html = await r.text();
+      const desc = metaDe(html, 'og:description'), title = metaDe(html, 'og:title'), img = metaDe(html, 'og:image'), tipo = metaDe(html, 'og:type');
+      if (!desc && !title && !img) return json(env, { ok: false, erro: 'O Instagram não deixou ler esta ligação sem iniciar sessão. Larga o vídeo ou os screenshots ao lado do link.' });
+      let imagem = '';
+      if (img) { try { const ir = await fetch(img); if (ir.ok) { const buf = new Uint8Array(await ir.arrayBuffer()); if (buf.length < 1800000) { let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); imagem = btoa(s); } } } catch (e) {} }
+      return json(env, { ok: true, titulo: title.slice(0, 400), legenda: desc.slice(0, 2500), tipo: tipo.slice(0, 40), imagem });
+    } catch (e) { return json(env, { ok: false, erro: 'Não consegui abrir a ligação: ' + String(e.message || e).slice(0, 120) }); }
+  }
+  if (url.pathname === '/ref/transcrever' && req.method === 'POST') {
+    if (!env.AI) return json(env, { error: 'O Worker não tem o binding AI.' }, 500);
+    const b = await req.json(); const audio = String(b.audio || ''); if (!audio || audio.length > 6000000) return json(env, { error: 'Áudio em falta ou demasiado grande' }, 400);
+    try {
+      const o = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio, language: 'pt' });
+      return json(env, { ok: true, texto: String((o && o.text) || '').slice(0, 8000) });
+    } catch (e) { return json(env, { error: 'Transcrição falhou: ' + String(e.message || e).slice(0, 160) }, 502); }
+  }
+  return null;
+}
 async function autoRoutes(req, env, url, ctx) {
   if (!url.pathname.startsWith('/auto/')) return null;
   const sid = req.headers.get('X-Sid'); if (!validSid(sid)) return json(env, { error: 'Sessão inválida' }, 401);
@@ -434,6 +471,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders(env) });
 
     try {
+      const refRes = await refRoutes(req, env, url);
+      if (refRes) return refRes;
       const autoRes = await autoRoutes(req, env, url, ctx);
       if (autoRes) return autoRes;
       const metaRes = await metaRoutes(req, env, url, ctx);

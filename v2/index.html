@@ -154,6 +154,7 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
   <button class="nav-b" data-v="roteiros" onclick="go('roteiros')">Roteiros virais</button>
   <button class="nav-b" data-v="ganchos" onclick="go('ganchos')">Mestre dos ganchos</button>
   <button class="nav-b" data-v="carrosseis" onclick="go('carrosseis')">Criar post, carrossel ou Reel</button>
+  <button class="nav-b" data-v="refs" onclick="go('refs')">Referências do Instagram</button>
   <button class="nav-b" onclick="window.open('../','_blank')">Anúncios Meta (Studio clássico)</button>
   <div class="nav-h">Biblioteca</div>
   <button class="nav-b" data-v="cerebro" onclick="go('cerebro')">O meu cérebro</button>
@@ -317,6 +318,21 @@ table.rt td{border-bottom:1px solid var(--s3);padding:8px;vertical-align:top}
   </section>
 
   <!-- IDEIAS -->
+  <section class="view" id="v-refs">
+    <div class="vh"><div><h2><em>Referências</em> do Instagram</h2><p>Cola a ligação de um Reel, carrossel ou post e larga o vídeo ou os screenshots. O Studio analisa gancho, estrutura, copy, design e ritmo, guarda a análise e depois crias algo semelhante com o teu tema. Serve de inspiração: o conteúdo sai sempre original.</p></div></div>
+    <div class="card">
+      <label>Ligação do Instagram (opcional)</label>
+      <input id="ref-url" placeholder="https://www.instagram.com/reel/...">
+      <label style="margin-top:10px">Vídeo do Reel ou imagens dos slides (opcional, mas é o que dá a análise completa)</label>
+      <div class="row"><label class="btn2" style="cursor:pointer">Escolher vídeo ou imagens<input type="file" id="ref-files" accept="video/*,image/*,.heic,.heif" multiple hidden onchange="refFicheiros(this)"></label><span class="muted small" id="ref-n">Nenhum ficheiro</span></div>
+      <label style="margin-top:10px">Legenda ou notas (opcional, cola a legenda original se a tiveres)</label>
+      <textarea id="ref-legenda" rows="3" placeholder="Legenda, comentários ou o que achas que faz funcionar"></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" id="btn-ref" onclick="analisarRef()">Analisar referência</button><span class="muted small" id="ref-estado"></span></div>
+      <p class="muted small" style="margin-top:8px">O Instagram só deixa ler a capa e a legenda de uma ligação pública, e muitas vezes nem isso. Para um Reel, grava o ecrã ou descarrega o vídeo e larga-o aqui. Para um carrossel, faz um screenshot de cada slide. A análise gasta uns cêntimos de crédito Anthropic.</p>
+      <div class="err" id="ref-err"></div>
+    </div>
+    <div id="ref-lista"></div>
+  </section>
   <section class="view" id="v-ideias">
     <div class="vh"><div><h2><em>Ideias</em></h2><p>Tudo o que guardaste do radar, dos roteiros e dos carrosséis. Agenda no calendário ou transforma em conteúdo.</p></div>
       <button class="btn" onclick="novaIdeia()">Nova ideia</button></div>
@@ -577,7 +593,7 @@ function go(v){
   VIEW=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   document.querySelectorAll('.nav-b[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:()=>{renderDef();renderMeta();},publicacoes:renderPublicacoes,criativos:renderCriativos,auto:renderAuto};
+  const r={hoje:renderHoje,radar:renderRadar,cerebro:renderCerebro,ideias:renderIdeias,calendario:renderCal,posts:renderPosts,definicoes:()=>{renderDef();renderMeta();},refs:renderRefs,publicacoes:renderPublicacoes,criativos:renderCriativos,auto:renderAuto};
   if(r[v]) r[v]();
   window.scrollTo(0,0);
   if(location.hash!=='#'+v) history.replaceState(null,'','#'+v);
@@ -1219,6 +1235,69 @@ async function criarNoCanva(silencioso){
 }
 
 
+
+
+// ════════════════════════════════════════════════════════════
+// REFERÊNCIAS DO INSTAGRAM
+// ════════════════════════════════════════════════════════════
+let REF_FILES=[];
+function refFicheiros(inp){ REF_FILES=[...inp.files]; const v=REF_FILES.filter(f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm)$/i.test(f.name)).length; $('ref-n').textContent=REF_FILES.length?`${REF_FILES.length} ficheiro(s)${v?`, ${v} vídeo`:''}`:'Nenhum ficheiro'; }
+function canvasJpeg(src,w,h,max,q){ const k=Math.min(1,max/Math.max(w,h)); const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k)); c.getContext('2d').drawImage(src,0,0,c.width,c.height); return c.toDataURL('image/jpeg',q).split(',')[1]; }
+async function framesDoVideo(file,n=8){
+  const url=URL.createObjectURL(file); const v=document.createElement('video'); v.muted=true; v.playsInline=true; v.preload='auto'; v.src=url;
+  await new Promise((ok,ko)=>{ v.onloadedmetadata=ok; v.onerror=()=>ko(new Error('O browser não consegue abrir este vídeo. Usa MP4 ou grava o ecrã.')); });
+  const dur=isFinite(v.duration)?v.duration:0; const tempos=new Set([0.2,1,2,3]); for(let i=1;i<=n;i++) tempos.add(+(dur*i/(n+1)).toFixed(2)); tempos.add(Math.max(0,dur-0.5));
+  const lista=[...tempos].filter(t=>t<=Math.max(dur,0.3)).sort((a,b)=>a-b).slice(0,12), out=[];
+  for(const t of lista){ await new Promise(ok=>{ let feito=false; const f=()=>{ if(feito) return; feito=true; ok(); }; v.onseeked=f; v.currentTime=Math.min(t,Math.max(0,dur-0.05)); setTimeout(f,4000); }); if(v.videoWidth) out.push(canvasJpeg(v,v.videoWidth,v.videoHeight,768,0.7)); }
+  URL.revokeObjectURL(url); return {frames:out,duracao:dur};
+}
+function wavBase64(buf){ const n=buf.length, ab=new ArrayBuffer(44+n*2), dv=new DataView(ab), w=(o,t)=>{ for(let i=0;i<t.length;i++) dv.setUint8(o+i,t.charCodeAt(i)); }; w(0,'RIFF'); dv.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true); dv.setUint32(24,16000,true); dv.setUint32(28,32000,true); dv.setUint16(32,2,true); dv.setUint16(34,16,true); w(36,'data'); dv.setUint32(40,n*2,true); const d=buf.getChannelData(0); for(let i=0;i<n;i++){ const x=Math.max(-1,Math.min(1,d[i])); dv.setInt16(44+i*2,x<0?x*0x8000:x*0x7FFF,true); } const u=new Uint8Array(ab); let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+async function transcreverVideo(file){
+  if(file.size>150*1024*1024) throw new Error('vídeo demasiado grande para transcrever (máx. 150 MB)');
+  const AC=window.AudioContext||window.webkitAudioContext; const ac=new AC(); let dec; try{ dec=await ac.decodeAudioData(await file.arrayBuffer()); }finally{ try{ ac.close(); }catch(e){} }
+  const dur=Math.min(dec.duration,90), len=Math.max(1,Math.round(dur*16000)); const oc=new OfflineAudioContext(1,len,16000); const src=oc.createBufferSource(); src.buffer=dec; src.connect(oc.destination); src.start(0,0,dur); const rend=await oc.startRendering();
+  const r=await autoFetch('/ref/transcrever',{audio:wavBase64(rend)}); return r.texto||'';
+}
+async function analisarRef(){
+  const err=$('ref-err'), est=$('ref-estado'), btn=$('btn-ref'); err.textContent=''; const url=$('ref-url').value.trim(), notas=$('ref-legenda').value.trim();
+  if(!url&&!REF_FILES.length&&!notas){ err.textContent='Cola uma ligação, larga um ficheiro ou escreve a legenda.'; return; }
+  btn.disabled=true; const imagens=[]; let legenda=notas, transc='', meta=null, duracao=0, avisos=[], autor='';
+  try{
+    if(url){ est.textContent='A ler a ligação...'; try{ if(!canvaURL()) throw new Error('Falta o endereço do Worker em Definições'); meta=await autoFetch('/ref/ig?url='+encodeURIComponent(url)); if(meta.ok){ if(meta.legenda) legenda=(legenda?legenda+'\n':'')+meta.legenda; if(meta.titulo) autor=meta.titulo; if(meta.imagem) imagens.push(meta.imagem); } else avisos.push(meta.erro||'Não consegui ler a ligação.'); }catch(e){ avisos.push(e.message); } }
+    const vids=REF_FILES.filter(f=>/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm)$/i.test(f.name)), imgs=REF_FILES.filter(f=>!vids.includes(f));
+    for(const f of imgs.slice(0,10)){ est.textContent='A preparar imagens...'; try{ const bm=await paraBitmap(f); imagens.push(canvasJpeg(bm,bm.width||bm.naturalWidth,bm.height||bm.naturalHeight,1024,0.75)); }catch(e){ avisos.push(f.name+': '+e.message); } }
+    if(vids[0]){ est.textContent='A extrair imagens do vídeo...'; try{ const r=await framesDoVideo(vids[0]); duracao=r.duracao; imagens.push(...r.frames); }catch(e){ avisos.push('Vídeo: '+e.message); }
+      est.textContent='A transcrever o áudio...'; try{ transc=await transcreverVideo(vids[0]); }catch(e){ avisos.push('Sem transcrição do áudio ('+e.message+')'); } }
+    if(!imagens.length&&!legenda&&!transc) throw new Error('Não consegui ler nada. '+avisos.join(' '));
+    est.textContent='O Claude está a analisar...';
+    const sys='És diretor criativo e estratega de conteúdo para Instagram. Analisas uma referência de outro perfil só para o utilizador se inspirar: descreves a estrutura, a técnica e o design, nunca para copiar. Só afirmas o que vês, ouves ou lês. Se algo não foi possível ver, dizes em "nao_consegui_ver". Escreves em Português de Portugal, sem travessões.';
+    const pedido=`Analisa esta referência do Instagram.\n${url?'Ligação: '+url+'\n':''}${duracao?'Duração do vídeo: '+Math.round(duracao)+' s. As imagens são frames por ordem temporal; os primeiros 3 segundos são o gancho.\n':''}${legenda?'LEGENDA/NOTAS:\n'+legenda.slice(0,2500)+'\n':''}${transc?'TRANSCRIÇÃO DO ÁUDIO:\n'+transc+'\n':''}\nDevolve APENAS JSON válido:\n{"tipo":"reel, carrossel ou post","resumo":"2 frases sobre o que o conteúdo diz","gancho":{"o_que_e":"o que aparece e é dito no início","tecnica":"porque prende (curiosity gap, confronto, número...)"},"estrutura":[{"parte":"nome do bloco ou slide","o_que_faz":"função no conteúdo","detalhe":"o que mostra ou diz, por palavras tuas"}],"copy":{"tom":"","padroes":["padrões de escrita que se repetem"],"cta":""},"design":{"cores":"cores com hex aproximado","tipografia":"","layout":"","texto_no_ecra":"como e onde aparece o texto"},"edicao":{"ritmo":"cortes, duração de planos, zooms","audio":"voz, música, efeitos"},"porque_funciona":"3 a 5 razões concretas","receita":"instruções claras, passo a passo, para criar algo do mesmo tipo com outro tema e conteúdo 100% original","nao_consegui_ver":"o que ficou por analisar, ou vazio"}`;
+    const content=[...imagens.slice(0,16).map(d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}})),{type:'text',text:pedido}];
+    const j=limpaObj(extrairJSON(await callAPI(sys,content,{maxTokens:3500})));
+    P().refs=P().refs||[]; const thumb=imagens[0]?('data:image/jpeg;base64,'+canvasJpeg(await new Promise(ok=>{ const im=new Image(); im.onload=()=>ok(im); im.src='data:image/jpeg;base64,'+imagens[0]; }),700,700,240,0.6)):'';
+    P().refs.unshift({id:uid(),criada:hojeISO(),url,autor:autor.slice(0,160),tipo:/reel/i.test(j.tipo||'')?'reel':/carross/i.test(j.tipo||'')?'carrossel':'post',legenda:legenda.slice(0,600),transcricao:transc.slice(0,1500),analise:j,thumb,avisos});
+    guardarDB(); REF_FILES=[]; $('ref-files').value=''; $('ref-n').textContent='Nenhum ficheiro'; $('ref-url').value=''; $('ref-legenda').value=''; est.textContent='Análise guardada.'; renderRefs();
+  }catch(e){ err.textContent=e.message||String(e); est.textContent=''; }
+  btn.disabled=false;
+}
+function renderRefs(){
+  const l=P().refs||[], el=$('ref-lista'); if(!el) return;
+  el.innerHTML=l.map(r=>{ const a=r.analise||{}; const est=(a.estrutura||[]).map(x=>`<li><b>${esc(x.parte)}</b>: ${esc(x.o_que_faz)}${x.detalhe?'. '+esc(x.detalhe):''}</li>`).join('');
+    return `<div class="card" style="margin-top:14px"><div class="row" style="align-items:flex-start;gap:14px">${r.thumb?`<img src="${r.thumb}" style="width:96px;border-radius:8px">`:''}<div style="flex:1;min-width:0"><h3 style="margin:0">${esc(a.resumo||r.autor||'Referência')}</h3><p class="muted small">${esc(r.tipo)} · ${dataPT(r.criada)}${r.url?` · <a href="${esc(r.url)}" target="_blank" rel="noopener">abrir no Instagram</a>`:''}</p></div></div>
+      <details style="margin-top:8px" open><summary><b>Gancho</b></summary><p class="small">${esc((a.gancho||{}).o_que_e||'')}</p><p class="small muted">${esc((a.gancho||{}).tecnica||'')}</p></details>
+      <details><summary><b>Estrutura</b></summary><ol class="small">${est}</ol></details>
+      <details><summary><b>Copy, design e edição</b></summary><p class="small"><b>Tom:</b> ${esc((a.copy||{}).tom||'')}. <b>CTA:</b> ${esc((a.copy||{}).cta||'')}</p><p class="small"><b>Cores:</b> ${esc((a.design||{}).cores||'')}<br><b>Tipografia:</b> ${esc((a.design||{}).tipografia||'')}<br><b>Layout:</b> ${esc((a.design||{}).layout||'')}<br><b>Texto no ecrã:</b> ${esc((a.design||{}).texto_no_ecra||'')}</p>${(a.edicao||{}).ritmo?`<p class="small"><b>Ritmo:</b> ${esc(a.edicao.ritmo)}<br><b>Áudio:</b> ${esc(a.edicao.audio||'')}</p>`:''}</details>
+      <details><summary><b>Porque funciona</b></summary><p class="small">${esc(a.porque_funciona||'')}</p></details>
+      ${a.nao_consegui_ver?`<p class="small muted"><b>Ficou por analisar:</b> ${esc(a.nao_consegui_ver)}</p>`:''}${(r.avisos||[]).length?`<p class="small muted">${esc(r.avisos.join(' '))}</p>`:''}
+      <label style="margin-top:10px">O teu tema ou ângulo para criar algo semelhante</label><input id="rs-${r.id}" placeholder="Ex: 3 erros nos anúncios de uma clínica de estética">
+      <div class="row" style="margin-top:8px"><button class="btn" onclick="refCriar('${r.id}','${r.tipo==='reel'?'reel':r.tipo==='post'?'post45':'carrossel45'}')">Criar ${r.tipo==='reel'?'Reel':r.tipo==='post'?'post':'carrossel'} semelhante</button><button class="btn2" onclick="refCriar('${r.id}','roteiro')">Roteiro semelhante</button><button class="btn3 danger" style="margin-left:auto" onclick="refApagar('${r.id}')">Apagar</button></div></div>`; }).join('')||'<p class="muted" style="margin-top:14px">Ainda sem referências. Analisa a primeira acima.</p>';
+}
+function refBrief(r,tema){ const a=r.analise||{}; return semTravessao(`Cria algo semelhante a uma referência analisada, com conteúdo 100% original (nunca copies frases ou imagens da referência).\nTEMA DA MINHA VERSÃO: ${tema||'escolhe o ângulo mais forte para o meu perfil'}\nGANCHO DA REFERÊNCIA: ${(a.gancho||{}).o_que_e||''} (${(a.gancho||{}).tecnica||''})\nESTRUTURA: ${(a.estrutura||[]).map(x=>x.parte+': '+x.o_que_faz).join(' | ')}\nTOM: ${(a.copy||{}).tom||''}\nRECEITA: ${a.receita||''}`).slice(0,2400); }
+function refCriar(id,modo){ const r=(P().refs||[]).find(x=>x.id===id); if(!r) return; const tema=($('rs-'+id)||{}).value||''; const brief=refBrief(r,tema.trim());
+  if(modo==='roteiro'){ go('roteiros'); $('rt-tema').value=brief; }
+  else{ go('carrosseis'); setFormato(modo); $('cr-tema').value=brief; }
+  toast('Referência pronta no formulário. Revê e gera.'); }
+function refApagar(id){ if(!confirm('Apagar esta referência?')) return; P().refs=(P().refs||[]).filter(x=>x.id!==id); guardarDB(); renderRefs(); }
 
 // ════════════════════════════════════════════════════════════
 // IDENTIDADE VISUAL LIDA DO INSTAGRAM

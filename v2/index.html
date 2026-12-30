@@ -845,7 +845,7 @@ function mostrarCarrossel(){
       <textarea rows="3" oninput="CR.slides[${i}].texto=this.value;renderSlide(${i})" placeholder="Texto">${esc(s.texto)}</textarea>
       <div class="row" style="margin-top:6px"><button class="btn" id="gi-${i}" onclick="CR.slides[${i}].forcarIA=true;gerarImagemSlide(${i})">Gerar imagem (IA)</button>
         ${fotosPerfil().length?`<button class="btn2" onclick="CR.slides[${i}].fotoId='';fotoParaSlide(${i})">Foto minha</button>`:''}
-        <label class="btn3" style="margin:0;display:inline">Carregar imagem<input type="file" accept="image/*" style="display:none" onchange="carregarImgSlide(${i},this)"></label>
+        <label class="btn3" style="margin:0;display:inline">Carregar imagem<input type="file" accept="image/*,.heic,.heif" style="display:none" onchange="carregarImgSlide(${i},this)"></label>
         <button class="btn3 danger" onclick="CR.slides[${i}].img='';renderSlide(${i})">Tirar</button></div>
       <details><summary>Prompt da imagem</summary>
         <div class="small muted" style="margin:6px 0">${esc(s.prompt)||'Sem prompt.'}</div>
@@ -855,9 +855,11 @@ function mostrarCarrossel(){
     </div>`).join('');
   renderTodosSlides();
 }
-function carregarImgSlide(i,inp){
-  const f=inp.files[0]; if(!f) return;
-  const rd=new FileReader(); rd.onload=()=>{ CR.slides[i].img=rd.result; renderSlide(i); }; rd.readAsDataURL(f);
+async function carregarImgSlide(i,inp){
+  const f=inp.files[0]; inp.value=''; if(!f) return;
+  toast('A carregar a foto...');
+  try{ const r=await reduzirFoto(f); CR.slides[i].img=r.full; CR.slides[i].fotoId=''; await renderSlide(i); toast('Foto aplicada'); }
+  catch(e){ alert('Não consegui carregar '+(f.name||'a foto')+': '+((e&&e.message)||'erro')); }
 }
 function loadImg(src){
   if(!src) return Promise.resolve(null);
